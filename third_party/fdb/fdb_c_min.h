@@ -53,6 +53,13 @@ static inline fdb_error_t fdb_select_api_version(int version) {
 
 const char* fdb_get_error(fdb_error_t code);
 
+typedef enum {
+    FDB_NET_OPTION_EXTERNAL_CLIENT_DIRECTORY = 41
+} FDBNetworkOption;
+
+fdb_error_t fdb_network_set_option(FDBNetworkOption option,
+                                   const uint8_t* value,
+                                   int value_length);
 fdb_error_t fdb_setup_network(void);
 fdb_error_t fdb_run_network(void);
 fdb_error_t fdb_stop_network(void);

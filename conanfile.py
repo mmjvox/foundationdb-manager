@@ -67,10 +67,20 @@ class FdbManagerConan(ConanFile):
         cmake.build()
 
     def package(self):
+        bin_dir = os.path.join(self.package_folder, "bin")
         copy(
             self,
             "fdb-manager",
             src=self.build_folder,
-            dst=os.path.join(self.package_folder, "bin"),
+            dst=bin_dir,
             keep_path=False,
         )
+        if self.options.use_conan_fdb and self.dependencies["foundationdb-client"].options.shared:
+            fdb_dep = self.dependencies["foundationdb-client"]
+            copy(
+                self,
+                "libfdb_c.so*",
+                src=fdb_dep.cpp_info.libdirs[0],
+                dst=os.path.join(bin_dir, "fdblib"),
+                keep_path=False,
+            )

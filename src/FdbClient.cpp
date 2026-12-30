@@ -3,7 +3,9 @@
 #include "fdb/FdbTuple.h"
 
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -314,6 +316,19 @@ bool FdbClient::ensureNetworkStarted() {
     if (err) {
         setStatus(QStringLiteral("fdb_select_api_version failed: %1").arg(QString::fromUtf8(fdb_get_error(err))));
         return false;
+    }
+
+    const QString extClientDir = QCoreApplication::applicationDirPath() + QStringLiteral("/fdblib");
+    if (QDir(extClientDir).exists()) {
+        const QByteArray dirBytes = extClientDir.toUtf8();
+        err = fdb_network_set_option(
+            FDB_NET_OPTION_EXTERNAL_CLIENT_DIRECTORY,
+            reinterpret_cast<const uint8_t*>(dirBytes.constData()),
+            dirBytes.size());
+        if (err) {
+            setStatus(QStringLiteral("fdb_network_set_option failed: %1").arg(QString::fromUtf8(fdb_get_error(err))));
+            return false;
+        }
     }
 
     err = fdb_setup_network();

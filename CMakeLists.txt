@@ -54,17 +54,25 @@ if(FDB_MANAGER_USE_CONAN_FDB)
         Qt6::QuickControls2
         FoundationDB::fdb_c
     )
+    set_target_properties(fdb-manager PROPERTIES
+        BUILD_RPATH "$ORIGIN/fdblib"
+        INSTALL_RPATH "$ORIGIN/fdblib"
+    )
 else()
+    find_library(FDB_C_LIBRARY NAMES fdb_c
+        HINTS "${CMAKE_CURRENT_BINARY_DIR}/fdblib" /usr/local/lib /usr/lib /usr/lib64
+        REQUIRED
+    )
     target_link_libraries(fdb-manager PRIVATE
         Qt6::Core
         Qt6::Gui
         Qt6::Quick
         Qt6::QuickControls2
-        "${FDB_DIR}/libfdb_c.so"
+        "${FDB_C_LIBRARY}"
     )
     set_target_properties(fdb-manager PROPERTIES
-        BUILD_RPATH "${FDB_DIR}"
-        INSTALL_RPATH "${FDB_DIR}"
+        BUILD_RPATH "$ORIGIN/fdblib"
+        INSTALL_RPATH "$ORIGIN/fdblib"
     )
 endif()
 
