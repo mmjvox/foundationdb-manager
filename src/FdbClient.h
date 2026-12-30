@@ -104,6 +104,7 @@ signals:
 
 private:
     void loadPageInternal(const QByteArray& beginKey, const QByteArray& endKey, int limit, bool snapshot, bool accessSys);
+    void reloadCurrentPageIfLoaded();
     void setBusy(bool b);
     void setStatus(const QString& msg);
     void appendAudit(const QString& action, const QString& detail);

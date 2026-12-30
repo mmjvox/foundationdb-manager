@@ -242,6 +242,9 @@ void FdbClient::commitBatch() {
                 emit pendingBatchChanged();
                 setStatus(QStringLiteral("Batch committed (%1 ops)").arg(count));
                 appendAudit(QStringLiteral("BATCH"), QStringLiteral("%1 ops committed").arg(count));
+                setBusy(false);
+                reloadCurrentPageIfLoaded();
+                return;
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -410,6 +413,11 @@ void FdbClient::loadPrevPage() {
     loadPageInternal(m_activeBeginKey, m_activeEndKey, m_activeLimit, m_activeSnapshot, m_activeAccessSys);
 }
 
+void FdbClient::reloadCurrentPageIfLoaded() {
+    if (!m_db || m_activeEndKey.isEmpty() || m_busy) return;
+    loadPageInternal(m_activeBeginKey, m_activeEndKey, m_activeLimit, m_activeSnapshot, m_activeAccessSys);
+}
+
 void FdbClient::loadPageInternal(const QByteArray& beginKey, const QByteArray& endKey, int limit, bool snapshot, bool accessSys) {
     setBusy(true);
     setStatus(QStringLiteral("Loading page %1...").arg(pageNumber()));
@@ -511,6 +519,9 @@ void FdbClient::setValue(const QString& key, const QString& value, bool isHex) {
             } else {
                 setStatus(QStringLiteral("Key saved successfully"));
                 appendAudit(QStringLiteral("SET"), QStringLiteral("Key updated"));
+                setBusy(false);
+                reloadCurrentPageIfLoaded();
+                return;
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -568,6 +579,9 @@ void FdbClient::atomicOp(const QString& key, const QString& param, const QString
             } else {
                 setStatus(QStringLiteral("Atomic op (%1) applied").arg(opName));
                 appendAudit(QStringLiteral("ATOMIC"), opName);
+                setBusy(false);
+                reloadCurrentPageIfLoaded();
+                return;
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -614,6 +628,9 @@ void FdbClient::deleteKey(const QString& key, bool isHex) {
             } else {
                 setStatus(QStringLiteral("Key deleted"));
                 appendAudit(QStringLiteral("DELETE"), QStringLiteral("Key deleted"));
+                setBusy(false);
+                reloadCurrentPageIfLoaded();
+                return;
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -797,6 +814,9 @@ void FdbClient::importFromJson(const QString& filePath) {
             } else {
                 setStatus(QStringLiteral("Imported %1 keys successfully").arg(written));
                 appendAudit(QStringLiteral("IMPORT"), QStringLiteral("%1 keys imported").arg(written));
+                setBusy(false);
+                reloadCurrentPageIfLoaded();
+                return;
             }
             setBusy(false);
         }, Qt::QueuedConnection);
