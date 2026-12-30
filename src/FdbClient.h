@@ -26,6 +26,7 @@ class FdbClient : public QObject {
     Q_PROPERTY(int pageNumber READ pageNumber NOTIFY paginationChanged)
     Q_PROPERTY(bool canGoPrev READ canGoPrev NOTIFY paginationChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+    Q_PROPERTY(QString statusKind READ statusKind NOTIFY statusMessageChanged)
     Q_PROPERTY(QString clusterStatusJson READ clusterStatusJson NOTIFY clusterStatusJsonChanged)
     Q_PROPERTY(QVariantMap clusterSummary READ clusterSummary NOTIFY clusterStatusJsonChanged)
     Q_PROPERTY(QStringList profileNames READ profileNames NOTIFY profilesChanged)
@@ -51,6 +52,7 @@ public:
     int pageNumber() const { return m_pageStack.size() + 1; }
     bool canGoPrev() const { return !m_pageStack.isEmpty(); }
     QString statusMessage() const { return m_statusMessage; }
+    QString statusKind() const;
     QString clusterStatusJson() const { return m_clusterStatusJson; }
     QVariantMap clusterSummary() const { return m_clusterSummary; }
     QStringList profileNames() const;
@@ -83,9 +85,12 @@ public:
     Q_INVOKABLE void deleteProfile(const QString& name);
     Q_INVOKABLE void copyToClipboard(const QString& text);
     Q_INVOKABLE QString formatJson(const QString& text) const;
+    Q_INVOKABLE QString minifyJson(const QString& text) const;
+    Q_INVOKABLE bool isValidJson(const QString& text) const;
     Q_INVOKABLE void clearAuditLog();
     Q_INVOKABLE void queueSet(const QString& key, const QString& value, bool isHex = false);
     Q_INVOKABLE void queueDelete(const QString& key, bool isHex = false);
+    Q_INVOKABLE void removeBatchAt(int index);
     Q_INVOKABLE void clearBatch();
     Q_INVOKABLE void commitBatch();
 

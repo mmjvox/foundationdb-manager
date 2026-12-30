@@ -12,6 +12,7 @@ struct KeyValueEntry {
 class KeyValueModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(int totalCount READ totalCount NOTIFY countChanged)
     Q_PROPERTY(bool showHex READ showHex WRITE setShowHex NOTIFY showHexChanged)
     Q_PROPERTY(bool showTuple READ showTuple WRITE setShowTuple NOTIFY showTupleChanged)
     Q_PROPERTY(QStringList detectedPrefixes READ detectedPrefixes NOTIFY countChanged)
@@ -24,7 +25,9 @@ public:
         KeyHexRole,
         ValueHexRole,
         KeySizeRole,
-        ValueSizeRole
+        ValueSizeRole,
+        KeyFormatRole,
+        ValueIsJsonRole
     };
 
     explicit KeyValueModel(QObject* parent = nullptr);
@@ -34,6 +37,8 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     int count() const { return m_visibleIndices.size(); }
+    int totalCount() const { return m_entries.size(); }
+    Q_INVOKABLE QVariantMap getRow(int row) const;
     bool showHex() const { return m_showHex; }
     void setShowHex(bool showHex);
     bool showTuple() const { return m_showTuple; }
@@ -59,6 +64,8 @@ private:
     void rebuildFilter();
     QString formatBytes(const QByteArray& bytes, bool forceHex) const;
     QString tryDecodeTuple(const QByteArray& bytes) const;
+    QString detectFormatTag(const QByteArray& bytes) const;
+    static bool looksLikeJson(const QByteArray& bytes);
 
     QVector<KeyValueEntry> m_entries;
     QVector<int> m_visibleIndices;

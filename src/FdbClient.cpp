@@ -142,6 +142,29 @@ void FdbClient::setStatus(const QString& msg) {
     emit statusMessageChanged();
 }
 
+QString FdbClient::statusKind() const {
+    if (m_statusMessage.contains(QStringLiteral("error"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("failed"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("invalid"), Qt::CaseInsensitive)) {
+        return QStringLiteral("error");
+    }
+    if (m_statusMessage.contains(QStringLiteral("blocked"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("warning"), Qt::CaseInsensitive)) {
+        return QStringLiteral("warning");
+    }
+    if (m_statusMessage.contains(QStringLiteral("successfully"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("connected:"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("saved"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("deleted"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("applied"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("committed"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("copied"), Qt::CaseInsensitive) ||
+        m_statusMessage.contains(QStringLiteral("exported"), Qt::CaseInsensitive)) {
+        return QStringLiteral("success");
+    }
+    return QStringLiteral("info");
+}
+
 void FdbClient::appendAudit(const QString& action, const QString& detail) {
     const QString ts = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
     m_auditLog.prepend(QStringLiteral("[%1] %2: %3").arg(ts, action, detail));
@@ -189,6 +212,13 @@ void FdbClient::queueDelete(const QString& key, bool isHex) {
     m_pendingBatch.push_back({true, k, {}, QStringLiteral("DELETE %1").arg(key)});
     emit pendingBatchChanged();
     setStatus(QStringLiteral("Queued DELETE (%1 pending)").arg(m_pendingBatch.size()));
+}
+
+void FdbClient::removeBatchAt(int index) {
+    if (index < 0 || index >= m_pendingBatch.size()) return;
+    m_pendingBatch.removeAt(index);
+    emit pendingBatchChanged();
+    setStatus(QStringLiteral("Removed item from batch (%1 remaining)").arg(m_pendingBatch.size()));
 }
 
 void FdbClient::clearBatch() {
@@ -891,7 +921,24 @@ QString FdbClient::formatJson(const QString& text) const {
     if (err.error != QJsonParseError::NoError) {
         return text;
     }
-    return QString::fromUtf8(doc.toJson(QJsonDocument::Indented));
+    return QString::fromUtf8(doc.toJson(QJsonDocument::Indented)).trimmed();
+}
+
+QString FdbClient::minifyJson(const QString& text) const {
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8(), &err);
+    if (err.error != QJsonParseError::NoError) {
+        return text;
+    }
+    return QString::fromUtf8(doc.toJson(QJsonDocument::Compact));
+}
+
+bool FdbClient::isValidJson(const QString& text) const {
+    const QByteArray trimmed = text.trimmed().toUtf8();
+    if (trimmed.size() < 2) return false;
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(trimmed, &err);
+    return err.error == QJsonParseError::NoError && (doc.isObject() || doc.isArray());
 }
 
 void FdbClient::fetchClusterStatus() {

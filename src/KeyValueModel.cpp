@@ -1,9 +1,11 @@
 #include "KeyValueModel.h"
 #include "fdb/FdbTuple.h"
 
+#include <QJsonDocument>
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 #include <span>
 #include <sstream>
 #include <variant>
@@ -34,6 +36,10 @@ QVariant KeyValueModel::data(const QModelIndex& index, int role) const {
         return entry.key.size();
     case ValueSizeRole:
         return entry.value.size();
+    case KeyFormatRole:
+        return detectFormatTag(entry.key);
+    case ValueIsJsonRole:
+        return looksLikeJson(entry.value);
     default:
         return {};
     }
@@ -46,8 +52,25 @@ QHash<int, QByteArray> KeyValueModel::roleNames() const {
         {KeyHexRole, "keyHex"},
         {ValueHexRole, "valueHex"},
         {KeySizeRole, "keySize"},
-        {ValueSizeRole, "valueSize"}
+        {ValueSizeRole, "valueSize"},
+        {KeyFormatRole, "keyFormat"},
+        {ValueIsJsonRole, "valueIsJson"}
     };
+}
+
+QVariantMap KeyValueModel::getRow(int row) const {
+    QVariantMap map;
+    if (row < 0 || row >= m_visibleIndices.size()) return map;
+    const auto& entry = m_entries.at(m_visibleIndices.at(row));
+    map.insert(QStringLiteral("keyText"), formatBytes(entry.key, m_showHex));
+    map.insert(QStringLiteral("valueText"), formatBytes(entry.value, m_showHex));
+    map.insert(QStringLiteral("keyHex"), QString::fromLatin1(entry.key.toHex(' ')));
+    map.insert(QStringLiteral("valueHex"), QString::fromLatin1(entry.value.toHex(' ')));
+    map.insert(QStringLiteral("keySize"), entry.key.size());
+    map.insert(QStringLiteral("valueSize"), entry.value.size());
+    map.insert(QStringLiteral("keyFormat"), detectFormatTag(entry.key));
+    map.insert(QStringLiteral("valueIsJson"), looksLikeJson(entry.value));
+    return map;
 }
 
 void KeyValueModel::setShowHex(bool showHex) {
@@ -181,6 +204,29 @@ QString KeyValueModel::tryDecodeTuple(const QByteArray& bytes) const {
     } catch (...) {
         return {};
     }
+}
+
+QString KeyValueModel::detectFormatTag(const QByteArray& bytes) const {
+    if (bytes.isEmpty()) return QStringLiteral("EMPTY");
+    if (!tryDecodeTuple(bytes).isEmpty()) return QStringLiteral("TUPLE");
+    for (unsigned char c : bytes) {
+        if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') {
+            return QStringLiteral("BIN");
+        }
+    }
+    return QStringLiteral("UTF8");
+}
+
+bool KeyValueModel::looksLikeJson(const QByteArray& bytes) {
+    const QByteArray trimmed = bytes.trimmed();
+    if (trimmed.size() < 2) return false;
+    if (!((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+          (trimmed.startsWith('[') && trimmed.endsWith(']')))) {
+        return false;
+    }
+    QJsonParseError err{};
+    QJsonDocument::fromJson(trimmed, &err);
+    return err.error == QJsonParseError::NoError;
 }
 
 QString KeyValueModel::formatBytes(const QByteArray& bytes, bool forceHex) const {

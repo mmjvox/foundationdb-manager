@@ -2,11 +2,15 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QCoreApplication>
+#include <QQuickStyle>
 
 #include "FdbClient.h"
 
 int main(int argc, char* argv[]) {
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
     QGuiApplication app(argc, argv);
+    app.setOrganizationName(QStringLiteral("fdbmanager"));
     app.setApplicationName(QStringLiteral("FDB Manager"));
 
     FdbClient client;
