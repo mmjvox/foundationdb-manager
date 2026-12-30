@@ -133,6 +133,97 @@ void FdbClient::clearAuditLog() {
     emit auditLogChanged();
 }
 
+QStringList FdbClient::pendingBatchPreview() const {
+    QStringList out;
+    out.reserve(m_pendingBatch.size());
+    for (const auto& op : m_pendingBatch) {
+        out.push_back(op.label);
+    }
+    return out;
+}
+
+void FdbClient::queueSet(const QString& key, const QString& value, bool isHex) {
+    bool okKey = true, okVal = true;
+    const QByteArray k = parseInput(key, isHex, &okKey);
+    const QByteArray v = parseInput(value, isHex, &okVal);
+    if (!okKey || !okVal) {
+        setStatus(QStringLiteral("Invalid hex input"));
+        return;
+    }
+    m_pendingBatch.push_back({false, k, v, QStringLiteral("SET %1 = %2").arg(key, value)});
+    emit pendingBatchChanged();
+    setStatus(QStringLiteral("Queued SET (%1 pending)").arg(m_pendingBatch.size()));
+}
+
+void FdbClient::queueDelete(const QString& key, bool isHex) {
+    bool okKey = true;
+    const QByteArray k = parseInput(key, isHex, &okKey);
+    if (!okKey) {
+        setStatus(QStringLiteral("Invalid hex key"));
+        return;
+    }
+    m_pendingBatch.push_back({true, k, {}, QStringLiteral("DELETE %1").arg(key)});
+    emit pendingBatchChanged();
+    setStatus(QStringLiteral("Queued DELETE (%1 pending)").arg(m_pendingBatch.size()));
+}
+
+void FdbClient::clearBatch() {
+    if (m_pendingBatch.isEmpty()) return;
+    m_pendingBatch.clear();
+    emit pendingBatchChanged();
+    setStatus(QStringLiteral("Batch queue cleared"));
+}
+
+void FdbClient::commitBatch() {
+    if (!m_db || m_busy || m_pendingBatch.isEmpty()) return;
+    if (m_readOnly) {
+        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
+        return;
+    }
+
+    const int count = m_pendingBatch.size();
+    setBusy(true);
+    setStatus(QStringLiteral("Committing batch (%1 ops)...").arg(count));
+
+    FDBTransaction* tr = nullptr;
+    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
+    if (err) {
+        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
+        setBusy(false);
+        return;
+    }
+
+    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
+    for (const auto& op : m_pendingBatch) {
+        if (op.isDelete) {
+            fdb_transaction_clear(tr, reinterpret_cast<const uint8_t*>(op.key.constData()), op.key.size());
+        } else {
+            fdb_transaction_set(tr,
+                                reinterpret_cast<const uint8_t*>(op.key.constData()), op.key.size(),
+                                reinterpret_cast<const uint8_t*>(op.value.constData()), op.value.size());
+        }
+    }
+
+    FDBFuture* future = fdb_transaction_commit(tr);
+    attachFutureCallback(future, [this, tr, count](FDBFuture* f) {
+        const fdb_error_t ferr = fdb_future_get_error(f);
+        fdb_future_destroy(f);
+        fdb_transaction_destroy(tr);
+
+        QMetaObject::invokeMethod(this, [this, ferr, count]() {
+            if (ferr) {
+                setStatus(QStringLiteral("Batch commit error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
+            } else {
+                m_pendingBatch.clear();
+                emit pendingBatchChanged();
+                setStatus(QStringLiteral("Batch committed (%1 ops)").arg(count));
+                appendAudit(QStringLiteral("BATCH"), QStringLiteral("%1 ops committed").arg(count));
+            }
+            setBusy(false);
+        }, Qt::QueuedConnection);
+    });
+}
+
 bool FdbClient::ensureNetworkStarted() {
     if (m_networkStarted.load()) return true;
 

@@ -80,6 +80,11 @@ ApplicationWindow {
                 }
 
                 Button {
+                    text: "Batch (" + fdbClient.pendingBatchCount + ")"
+                    onClicked: batchDialog.open()
+                }
+
+                Button {
                     text: "Export"
                     enabled: fdbClient.model.count > 0
                     onClicked: {
@@ -394,6 +399,18 @@ ApplicationWindow {
                             onClicked: fdbClient.atomicOp(keyEditor.text, valueEditor.text, atomicOpCombo.currentText, window.inputHex)
                         }
 
+                        Button {
+                            text: "+ Queue Set"
+                            enabled: keyEditor.text.length > 0
+                            onClicked: fdbClient.queueSet(keyEditor.text, valueEditor.text, window.inputHex)
+                        }
+
+                        Button {
+                            text: "+ Queue Del"
+                            enabled: keyEditor.text.length > 0
+                            onClicked: fdbClient.queueDelete(keyEditor.text, window.inputHex)
+                        }
+
                         Item { Layout.fillWidth: true }
                     }
                 }
@@ -434,6 +451,72 @@ ApplicationWindow {
                     Layout.preferredWidth: 20
                     Layout.preferredHeight: 20
                 }
+            }
+        }
+    }
+
+    Dialog {
+        id: batchDialog
+        title: "Batch Transaction (" + fdbClient.pendingBatchCount + " ops)"
+        width: 560
+        height: 400
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Close
+
+        contentItem: ColumnLayout {
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Button {
+                    text: "Commit Batch"
+                    enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly && fdbClient.pendingBatchCount > 0
+                    onClicked: {
+                        fdbClient.commitBatch()
+                        batchDialog.close()
+                    }
+                }
+
+                Button {
+                    text: "Clear Queue"
+                    enabled: fdbClient.pendingBatchCount > 0
+                    onClicked: fdbClient.clearBatch()
+                }
+
+                Item { Layout.fillWidth: true }
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 4
+                model: fdbClient.pendingBatchPreview
+
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: 30
+                    radius: 4
+                    color: "#141820"
+                    border.color: "#252c38"
+
+                    Label {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        verticalAlignment: Text.AlignVCenter
+                        text: modelData
+                        color: "#c8d0dc"
+                        font.family: "monospace"
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                    }
+                }
+
+                ScrollBar.vertical: ScrollBar {}
             }
         }
     }

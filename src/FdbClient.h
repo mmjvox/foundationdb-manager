@@ -28,6 +28,8 @@ class FdbClient : public QObject {
     Q_PROPERTY(QVariantMap clusterSummary READ clusterSummary NOTIFY clusterStatusJsonChanged)
     Q_PROPERTY(QStringList profileNames READ profileNames NOTIFY profilesChanged)
     Q_PROPERTY(QStringList auditLog READ auditLog NOTIFY auditLogChanged)
+    Q_PROPERTY(int pendingBatchCount READ pendingBatchCount NOTIFY pendingBatchChanged)
+    Q_PROPERTY(QStringList pendingBatchPreview READ pendingBatchPreview NOTIFY pendingBatchChanged)
     Q_PROPERTY(KeyValueModel* model READ model CONSTANT)
 
 public:
@@ -49,6 +51,8 @@ public:
     QVariantMap clusterSummary() const { return m_clusterSummary; }
     QStringList profileNames() const;
     QStringList auditLog() const { return m_auditLog; }
+    int pendingBatchCount() const { return m_pendingBatch.size(); }
+    QStringList pendingBatchPreview() const;
     KeyValueModel* model() { return &m_model; }
 
     void setReadOnly(bool ro);
@@ -73,6 +77,10 @@ public:
     Q_INVOKABLE void deleteProfile(const QString& name);
     Q_INVOKABLE void copyToClipboard(const QString& text);
     Q_INVOKABLE void clearAuditLog();
+    Q_INVOKABLE void queueSet(const QString& key, const QString& value, bool isHex = false);
+    Q_INVOKABLE void queueDelete(const QString& key, bool isHex = false);
+    Q_INVOKABLE void clearBatch();
+    Q_INVOKABLE void commitBatch();
 
 signals:
     void connectedChanged();
@@ -86,6 +94,7 @@ signals:
     void clusterStatusJsonChanged();
     void profilesChanged();
     void auditLogChanged();
+    void pendingBatchChanged();
 
 private:
     void loadPageInternal(const QByteArray& beginKey, const QByteArray& endKey, int limit, bool snapshot, bool accessSys);
@@ -118,7 +127,15 @@ private:
     bool m_activeAccessSys = false;
     QVector<QByteArray> m_pageStack;
     QString m_statusMessage = QStringLiteral("Disconnected");
+    struct BatchOp {
+        bool isDelete = false;
+        QByteArray key;
+        QByteArray value;
+        QString label;
+    };
+
     QString m_clusterStatusJson;
     QVariantMap m_clusterSummary;
     QStringList m_auditLog;
+    QVector<BatchOp> m_pendingBatch;
 };
