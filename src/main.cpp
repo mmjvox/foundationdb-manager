@@ -19,7 +19,7 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("fdbClient"), &client);
     engine.rootContext()->setContextProperty(
         QStringLiteral("defaultClusterFile"),
-        QStringLiteral("/home/user1/Downloads/Projects/fdbmanager/fdb.cluster"));
+        QString());
 
     QObject::connect(
         &engine,

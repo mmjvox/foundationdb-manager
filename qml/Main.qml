@@ -2089,7 +2089,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 monospace: true
                 clearable: true
-                text: "/home/user1/Downloads/Projects/fdbmanager/export.json"
+                text: "export.json"
+                placeholderText: "/path/to/export.json"
             }
         }
 
