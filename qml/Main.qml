@@ -17,6 +17,14 @@ ApplicationWindow {
     property bool snapshotRead: true
     property bool autoRefreshStatus: false
     property bool syncingSelection: false
+    property string selectedKeyHex: ""
+    property string selectedValueHex: ""
+
+    Component.onCompleted: {
+        if (fdbClient.autoConnect && clusterField.text.trim().length > 0) {
+            fdbClient.connectToCluster(clusterField.text)
+        }
+    }
 
     function syncEditorFromRow(row) {
         if (row < 0 || row >= fdbClient.model.count) return
@@ -25,6 +33,8 @@ ApplicationWindow {
         syncingSelection = true
         keyEditor.text = window.inputHex ? item.keyHex : item.keyText
         valueEditor.text = window.inputHex ? item.valueHex : item.valueText
+        selectedKeyHex = item.keyHex || ""
+        selectedValueHex = item.valueHex || ""
         syncingSelection = false
     }
 
@@ -149,7 +159,7 @@ ApplicationWindow {
                     id: clusterField
                     Layout.fillWidth: true
                     Layout.maximumWidth: 460
-                    text: defaultClusterFile
+                    text: fdbClient.lastClusterFile.length > 0 ? fdbClient.lastClusterFile : defaultClusterFile
                     monospace: true
                     clearable: true
                     placeholderText: "/path/to/fdb.cluster"
@@ -1008,6 +1018,64 @@ ApplicationWindow {
                                     }
                                 }
 
+                                // Live Raw Hex Inspector (no need to toggle global Hex mode)
+                                Rectangle {
+                                    visible: kvList.currentIndex >= 0 && (window.selectedKeyHex.length > 0 || window.selectedValueHex.length > 0)
+                                    Layout.fillWidth: true
+                                    implicitHeight: hexCol.implicitHeight + 14
+                                    radius: 6
+                                    color: "#111620"
+                                    border.width: 1
+                                    border.color: "#1e2636"
+
+                                    ColumnLayout {
+                                        id: hexCol
+                                        anchors.fill: parent
+                                        anchors.margins: 8
+                                        spacing: 4
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            StatusBadge { text: "RAW HEX"; tone: "purple" }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: "Key: " + window.selectedKeyHex
+                                                color: "#94a3b8"
+                                                font.family: "monospace"
+                                                font.pixelSize: 10
+                                                elide: Text.ElideRight
+                                            }
+                                            AppButton {
+                                                text: "Copy"
+                                                compact: true
+                                                variant: "ghost"
+                                                onClicked: fdbClient.copyToClipboard(window.selectedKeyHex)
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: "Val: " + (window.selectedValueHex.length > 0 ? window.selectedValueHex : "∅")
+                                                color: "#64748b"
+                                                font.family: "monospace"
+                                                font.pixelSize: 10
+                                                elide: Text.ElideRight
+                                            }
+                                            AppButton {
+                                                text: "Copy"
+                                                compact: true
+                                                variant: "ghost"
+                                                enabled: window.selectedValueHex.length > 0
+                                                onClicked: fdbClient.copyToClipboard(window.selectedValueHex)
+                                            }
+                                        }
+                                    }
+                                }
+
                                 // Primary Write & Queue Actions
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1246,6 +1314,48 @@ ApplicationWindow {
                                       ? ("Conflicts: " + Number(fdbClient.clusterSummary.conflictHz || 0).toFixed(1) + " Hz")
                                       : "Commit & conflict rate"
                             accentColor: "#ec4899"
+                        }
+                    }
+
+                    // Cluster Messages / Warnings Banner
+                    Rectangle {
+                        visible: !!(fdbClient.clusterSummary.messages && fdbClient.clusterSummary.messages.length > 0)
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 14
+                        Layout.rightMargin: 14
+                        implicitHeight: msgCol.implicitHeight + 18
+                        radius: 8
+                        color: "#2a1f0d"
+                        border.width: 1
+                        border.color: "#5c4318"
+
+                        ColumnLayout {
+                            id: msgCol
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 4
+
+                            RowLayout {
+                                spacing: 8
+                                StatusBadge { text: "CLUSTER MESSAGES"; tone: "amber" }
+                                Label {
+                                    text: (fdbClient.clusterSummary.messages ? fdbClient.clusterSummary.messages.length : 0) + " notice(s)"
+                                    color: "#fcd34d"
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+
+                            Repeater {
+                                model: fdbClient.clusterSummary.messages || []
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: "• " + modelData
+                                    color: "#fde68a"
+                                    font.pixelSize: 11
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
                         }
                     }
 
@@ -1844,6 +1954,19 @@ ApplicationWindow {
                                     value: fdbClient.maxWatches
                                     onValueModified: fdbClient.maxWatches = value
                                 }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    Label { text: "Auto-Connect on Startup"; color: "#e2e8f0"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    Label { text: "Reconnect automatically using last cluster file"; color: "#64748b"; font.pixelSize: 10 }
+                                }
+                                AppToggle {
+                                    text: fdbClient.autoConnect ? "Enabled" : "Disabled"
+                                    checked: fdbClient.autoConnect
+                                    accentColor: "#10b981"
+                                    onToggled: fdbClient.autoConnect = checked
+                                }
                             }
 
                             Item { Layout.fillHeight: true }
@@ -1970,25 +2093,33 @@ ApplicationWindow {
             }
         }
 
-        footer: RowLayout {
-            spacing: 8
-            Item { Layout.fillWidth: true }
-            AppButton {
-                text: "Cancel"
-                onClicked: ioDialog.close()
-            }
-            AppButton {
-                text: ioDialog.isImport ? "Import Now" : "Export JSON"
-                variant: "primary"
-                Layout.rightMargin: 16
-                Layout.bottomMargin: 14
-                onClicked: {
-                    if (ioDialog.isImport) {
-                        fdbClient.importFromJson(ioPathField.text)
-                    } else {
-                        fdbClient.exportCurrentToJson(ioPathField.text)
+        footer: Item {
+            implicitHeight: 54
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 18
+                anchors.rightMargin: 18
+                anchors.topMargin: 6
+                anchors.bottomMargin: 14
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                AppButton {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "Cancel"
+                    onClicked: ioDialog.close()
+                }
+                AppButton {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: ioDialog.isImport ? "Import Now" : "Export JSON"
+                    variant: "primary"
+                    onClicked: {
+                        if (ioDialog.isImport) {
+                            fdbClient.importFromJson(ioPathField.text)
+                        } else {
+                            fdbClient.exportCurrentToJson(ioPathField.text)
+                        }
+                        ioDialog.close()
                     }
-                    ioDialog.close()
                 }
             }
         }
@@ -2028,21 +2159,29 @@ ApplicationWindow {
             wrapMode: Text.WrapAnywhere
         }
 
-        footer: RowLayout {
-            spacing: 8
-            Item { Layout.fillWidth: true }
-            AppButton {
-                text: "Cancel"
-                onClicked: deleteKeyDialog.close()
-            }
-            AppButton {
-                text: "Delete Key"
-                variant: "danger"
-                Layout.rightMargin: 16
-                Layout.bottomMargin: 14
-                onClicked: {
-                    fdbClient.deleteKey(keyEditor.text, window.inputHex)
-                    deleteKeyDialog.close()
+        footer: Item {
+            implicitHeight: 54
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 18
+                anchors.rightMargin: 18
+                anchors.topMargin: 6
+                anchors.bottomMargin: 14
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                AppButton {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "Cancel"
+                    onClicked: deleteKeyDialog.close()
+                }
+                AppButton {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "Delete Key"
+                    variant: "danger"
+                    onClicked: {
+                        fdbClient.deleteKey(keyEditor.text, window.inputHex)
+                        deleteKeyDialog.close()
+                    }
                 }
             }
         }
@@ -2083,21 +2222,29 @@ ApplicationWindow {
             wrapMode: Text.WordWrap
         }
 
-        footer: RowLayout {
-            spacing: 8
-            Item { Layout.fillWidth: true }
-            AppButton {
-                text: "Cancel"
-                onClicked: clearRangeDialog.close()
-            }
-            AppButton {
-                text: "Yes, Clear Range"
-                variant: "danger"
-                Layout.rightMargin: 16
-                Layout.bottomMargin: 14
-                onClicked: {
-                    fdbClient.clearRange(prefixField.text, window.inputHex)
-                    clearRangeDialog.close()
+        footer: Item {
+            implicitHeight: 54
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 18
+                anchors.rightMargin: 18
+                anchors.topMargin: 6
+                anchors.bottomMargin: 14
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                AppButton {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "Cancel"
+                    onClicked: clearRangeDialog.close()
+                }
+                AppButton {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "Yes, Clear Range"
+                    variant: "danger"
+                    onClicked: {
+                        fdbClient.clearRange(prefixField.text, window.inputHex)
+                        clearRangeDialog.close()
+                    }
                 }
             }
         }

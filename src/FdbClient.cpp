@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <memory>
 
 namespace {
 QByteArray uint8ToByteArray(const uint8_t* ptr, int len) {
@@ -58,9 +59,12 @@ void attachFutureCallback(FDBFuture* future, std::function<void(FDBFuture*)> han
 } // namespace
 
 FdbClient::FdbClient(QObject* parent)
-    : QObject(parent) {}
+    : QObject(parent) {
+    loadLastSettings();
+}
 
 FdbClient::~FdbClient() {
+    saveLastSettings();
     if (m_db) {
         fdb_database_destroy(m_db);
         m_db = nullptr;
@@ -73,15 +77,57 @@ FdbClient::~FdbClient() {
     }
 }
 
+void FdbClient::loadLastSettings() {
+    m_loadingSettings = true;
+    QSettings settings(QStringLiteral("fdbmanager"), QStringLiteral("fdbmanager"));
+    settings.beginGroup(QStringLiteral("last_session"));
+    m_lastClusterFile = settings.value(QStringLiteral("clusterFile")).toString();
+    m_autoConnect = settings.value(QStringLiteral("autoConnect"), false).toBool();
+    m_readOnly = settings.value(QStringLiteral("readOnly"), true).toBool();
+    m_accessSystemKeys = settings.value(QStringLiteral("accessSystemKeys"), false).toBool();
+    m_timeoutMs = qMax(0, settings.value(QStringLiteral("timeoutMs"), 15000).toInt());
+    m_retryLimit = qMax(0, settings.value(QStringLiteral("retryLimit"), 3).toInt());
+    m_sizeLimitBytes = qMax(0, settings.value(QStringLiteral("sizeLimitBytes"), 0).toInt());
+    m_locationCacheSize = qMax(1, settings.value(QStringLiteral("locationCacheSize"), 100000).toInt());
+    m_maxWatches = qMax(1, settings.value(QStringLiteral("maxWatches"), 10000).toInt());
+    settings.endGroup();
+    m_loadingSettings = false;
+}
+
+void FdbClient::saveLastSettings() const {
+    if (m_loadingSettings) return;
+    QSettings settings(QStringLiteral("fdbmanager"), QStringLiteral("fdbmanager"));
+    settings.beginGroup(QStringLiteral("last_session"));
+    settings.setValue(QStringLiteral("clusterFile"), m_lastClusterFile);
+    settings.setValue(QStringLiteral("autoConnect"), m_autoConnect);
+    settings.setValue(QStringLiteral("readOnly"), m_readOnly);
+    settings.setValue(QStringLiteral("accessSystemKeys"), m_accessSystemKeys);
+    settings.setValue(QStringLiteral("timeoutMs"), m_timeoutMs);
+    settings.setValue(QStringLiteral("retryLimit"), m_retryLimit);
+    settings.setValue(QStringLiteral("sizeLimitBytes"), m_sizeLimitBytes);
+    settings.setValue(QStringLiteral("locationCacheSize"), m_locationCacheSize);
+    settings.setValue(QStringLiteral("maxWatches"), m_maxWatches);
+    settings.endGroup();
+}
+
+void FdbClient::setAutoConnect(bool enabled) {
+    if (m_autoConnect == enabled) return;
+    m_autoConnect = enabled;
+    saveLastSettings();
+    emit autoConnectChanged();
+}
+
 void FdbClient::setReadOnly(bool ro) {
     if (m_readOnly == ro) return;
     m_readOnly = ro;
+    saveLastSettings();
     emit readOnlyChanged();
 }
 
 void FdbClient::setAccessSystemKeys(bool access) {
     if (m_accessSystemKeys == access) return;
     m_accessSystemKeys = access;
+    saveLastSettings();
     emit accessSystemKeysChanged();
 }
 
@@ -89,6 +135,7 @@ void FdbClient::setTimeoutMs(int ms) {
     const int clamped = qMax(0, ms);
     if (m_timeoutMs == clamped) return;
     m_timeoutMs = clamped;
+    saveLastSettings();
     emit optionsChanged();
 }
 
@@ -96,6 +143,7 @@ void FdbClient::setRetryLimit(int limit) {
     const int clamped = qMax(0, limit);
     if (m_retryLimit == clamped) return;
     m_retryLimit = clamped;
+    saveLastSettings();
     emit optionsChanged();
 }
 
@@ -103,6 +151,7 @@ void FdbClient::setSizeLimitBytes(int bytes) {
     const int clamped = qMax(0, bytes);
     if (m_sizeLimitBytes == clamped) return;
     m_sizeLimitBytes = clamped;
+    saveLastSettings();
     emit optionsChanged();
 }
 
@@ -115,6 +164,7 @@ void FdbClient::setLocationCacheSize(int size) {
         fdb_database_set_option(m_db, FDB_DB_OPTION_LOCATION_CACHE_SIZE,
                                 reinterpret_cast<const uint8_t*>(&val), sizeof(val));
     }
+    saveLastSettings();
     emit optionsChanged();
 }
 
@@ -127,6 +177,7 @@ void FdbClient::setMaxWatches(int maxWatches) {
         fdb_database_set_option(m_db, FDB_DB_OPTION_MAX_WATCHES,
                                 reinterpret_cast<const uint8_t*>(&val), sizeof(val));
     }
+    saveLastSettings();
     emit optionsChanged();
 }
 
@@ -229,56 +280,30 @@ void FdbClient::clearBatch() {
 }
 
 void FdbClient::commitBatch() {
-    if (!m_db || m_busy || m_pendingBatch.isEmpty()) return;
-    if (m_readOnly) {
-        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
-        return;
-    }
-
-    const int count = m_pendingBatch.size();
-    setBusy(true);
-    setStatus(QStringLiteral("Committing batch (%1 ops)...").arg(count));
-
-    FDBTransaction* tr = nullptr;
-    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
-    if (err) {
-        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
-        setBusy(false);
-        return;
-    }
-
-    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
-    for (const auto& op : m_pendingBatch) {
-        if (op.isDelete) {
-            fdb_transaction_clear(tr, reinterpret_cast<const uint8_t*>(op.key.constData()), op.key.size());
-        } else {
-            fdb_transaction_set(tr,
-                                reinterpret_cast<const uint8_t*>(op.key.constData()), op.key.size(),
-                                reinterpret_cast<const uint8_t*>(op.value.constData()), op.value.size());
-        }
-    }
-
-    FDBFuture* future = fdb_transaction_commit(tr);
-    attachFutureCallback(future, [this, tr, count](FDBFuture* f) {
-        const fdb_error_t ferr = fdb_future_get_error(f);
-        fdb_future_destroy(f);
-        fdb_transaction_destroy(tr);
-
-        QMetaObject::invokeMethod(this, [this, ferr, count]() {
-            if (ferr) {
-                setStatus(QStringLiteral("Batch commit error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
-            } else {
-                m_pendingBatch.clear();
-                emit pendingBatchChanged();
-                setStatus(QStringLiteral("Batch committed (%1 ops)").arg(count));
-                appendAudit(QStringLiteral("BATCH"), QStringLiteral("%1 ops committed").arg(count));
-                setBusy(false);
-                reloadCurrentPageIfLoaded();
-                return;
+    if (m_pendingBatch.isEmpty()) return;
+    const auto ops = m_pendingBatch;
+    const int count = ops.size();
+    runWriteTx(
+        QStringLiteral("Committing batch (%1 ops)...").arg(count),
+        QStringLiteral("Batch committed (%1 ops)").arg(count),
+        QStringLiteral("Batch commit error"),
+        QStringLiteral("BATCH"),
+        QStringLiteral("%1 ops committed").arg(count),
+        [ops](FDBTransaction* tr) {
+            for (const auto& op : ops) {
+                if (op.isDelete) {
+                    fdb_transaction_clear(tr, reinterpret_cast<const uint8_t*>(op.key.constData()), op.key.size());
+                } else {
+                    fdb_transaction_set(tr,
+                                        reinterpret_cast<const uint8_t*>(op.key.constData()), op.key.size(),
+                                        reinterpret_cast<const uint8_t*>(op.value.constData()), op.value.size());
+                }
             }
-            setBusy(false);
-        }, Qt::QueuedConnection);
-    });
+        },
+        [this]() {
+            m_pendingBatch.clear();
+            emit pendingBatchChanged();
+        });
 }
 
 bool FdbClient::ensureNetworkStarted() {
@@ -387,6 +412,17 @@ void FdbClient::connectToCluster(const QString& clusterFilePath) {
         return;
     }
 
+    m_lastClusterFile = clusterFilePath.trimmed();
+    emit lastClusterFileChanged();
+    saveLastSettings();
+
+    const int64_t locVal = m_locationCacheSize;
+    fdb_database_set_option(m_db, FDB_DB_OPTION_LOCATION_CACHE_SIZE,
+                            reinterpret_cast<const uint8_t*>(&locVal), sizeof(locVal));
+    const int64_t watchVal = m_maxWatches;
+    fdb_database_set_option(m_db, FDB_DB_OPTION_MAX_WATCHES,
+                            reinterpret_cast<const uint8_t*>(&watchVal), sizeof(watchVal));
+
     m_connected = true;
     emit connectedChanged();
     setStatus(QStringLiteral("Connected: %1").arg(clusterFilePath));
@@ -448,6 +484,74 @@ void FdbClient::reloadCurrentPageIfLoaded() {
     loadPageInternal(m_activeBeginKey, m_activeEndKey, m_activeLimit, m_activeSnapshot, m_activeAccessSys);
 }
 
+void FdbClient::runWriteTx(const QString& startMsg,
+                           const QString& successMsg,
+                           const QString& errorPrefix,
+                           const QString& auditAction,
+                           const QString& auditDetail,
+                           std::function<void(FDBTransaction*)> populate,
+                           std::function<void()> onSuccess) {
+    if (!m_db || m_busy) return;
+    if (m_readOnly) {
+        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
+        return;
+    }
+
+    setBusy(true);
+    setStatus(startMsg);
+
+    FDBTransaction* tr = nullptr;
+    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
+    if (err) {
+        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
+        setBusy(false);
+        return;
+    }
+
+    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
+
+    auto attempt = std::make_shared<std::function<void()>>();
+    *attempt = [this, tr, attempt, successMsg, errorPrefix, auditAction, auditDetail, populate, onSuccess]() {
+        populate(tr);
+        FDBFuture* commitFuture = fdb_transaction_commit(tr);
+        attachFutureCallback(commitFuture, [this, tr, attempt, successMsg, errorPrefix, auditAction, auditDetail, onSuccess](FDBFuture* f) {
+            const fdb_error_t ferr = fdb_future_get_error(f);
+            fdb_future_destroy(f);
+
+            if (!ferr) {
+                fdb_transaction_destroy(tr);
+                QMetaObject::invokeMethod(this, [this, successMsg, auditAction, auditDetail, onSuccess]() {
+                    setStatus(successMsg);
+                    if (!auditAction.isEmpty()) {
+                        appendAudit(auditAction, auditDetail);
+                    }
+                    if (onSuccess) onSuccess();
+                    setBusy(false);
+                    reloadCurrentPageIfLoaded();
+                }, Qt::QueuedConnection);
+                return;
+            }
+
+            FDBFuture* onErrFuture = fdb_transaction_on_error(tr, ferr);
+            attachFutureCallback(onErrFuture, [this, tr, attempt, errorPrefix](FDBFuture* ef) {
+                const fdb_error_t onErrCode = fdb_future_get_error(ef);
+                fdb_future_destroy(ef);
+                if (!onErrCode) {
+                    (*attempt)();
+                } else {
+                    fdb_transaction_destroy(tr);
+                    QMetaObject::invokeMethod(this, [this, errorPrefix, onErrCode]() {
+                        setStatus(QStringLiteral("%1: %2").arg(errorPrefix, QString::fromUtf8(fdb_get_error(onErrCode))));
+                        setBusy(false);
+                    }, Qt::QueuedConnection);
+                }
+            });
+        });
+    };
+
+    (*attempt)();
+}
+
 void FdbClient::loadPageInternal(const QByteArray& beginKey, const QByteArray& endKey, int limit, bool snapshot, bool accessSys) {
     setBusy(true);
     setStatus(QStringLiteral("Loading page %1...").arg(pageNumber()));
@@ -462,57 +566,70 @@ void FdbClient::loadPageInternal(const QByteArray& beginKey, const QByteArray& e
 
     applyCommonTxOptions(tr, accessSys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
 
-    FDBFuture* future = fdb_transaction_get_range(
-        tr,
-        reinterpret_cast<const uint8_t*>(beginKey.constData()), beginKey.size(), 1, 1,
-        reinterpret_cast<const uint8_t*>(endKey.constData()), endKey.size(), 0, 1,
-        limit, 0, FDB_STREAMING_MODE_EXACT, 1, snapshot ? 1 : 0, 0);
+    auto attempt = std::make_shared<std::function<void()>>();
+    *attempt = [this, tr, attempt, beginKey, endKey, limit, snapshot]() {
+        FDBFuture* future = fdb_transaction_get_range(
+            tr,
+            reinterpret_cast<const uint8_t*>(beginKey.constData()), beginKey.size(), 1, 1,
+            reinterpret_cast<const uint8_t*>(endKey.constData()), endKey.size(), 0, 1,
+            limit, 0, FDB_STREAMING_MODE_EXACT, 1, snapshot ? 1 : 0, 0);
 
-    attachFutureCallback(future, [this, tr](FDBFuture* f) {
-        fdb_error_t ferr = fdb_future_get_error(f);
-        QVector<KeyValueEntry> entries;
-        fdb_bool_t more = 0;
-        if (!ferr) {
-            const FDBKeyValue* kvs = nullptr;
-            int count = 0;
-            ferr = fdb_future_get_keyvalue_array(f, &kvs, &count, &more);
-            if (!ferr && kvs) {
-                entries.reserve(count);
-                for (int i = 0; i < count; ++i) {
-                    entries.push_back({
-                        uint8ToByteArray(kvs[i].key, kvs[i].key_length),
-                        uint8ToByteArray(kvs[i].value, kvs[i].value_length)
-                    });
+        attachFutureCallback(future, [this, tr, attempt](FDBFuture* f) {
+            fdb_error_t ferr = fdb_future_get_error(f);
+            QVector<KeyValueEntry> entries;
+            fdb_bool_t more = 0;
+            if (!ferr) {
+                const FDBKeyValue* kvs = nullptr;
+                int count = 0;
+                ferr = fdb_future_get_keyvalue_array(f, &kvs, &count, &more);
+                if (!ferr && kvs) {
+                    entries.reserve(count);
+                    for (int i = 0; i < count; ++i) {
+                        entries.push_back({
+                            uint8ToByteArray(kvs[i].key, kvs[i].key_length),
+                            uint8ToByteArray(kvs[i].value, kvs[i].value_length)
+                        });
+                    }
                 }
             }
-        }
-        fdb_future_destroy(f);
-        fdb_transaction_destroy(tr);
+            fdb_future_destroy(f);
 
-        QMetaObject::invokeMethod(this, [this, ferr, entries = std::move(entries), more]() mutable {
-            if (ferr) {
-                setStatus(QStringLiteral("Read error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
-            } else {
-                m_model.setEntries(std::move(entries));
-                m_hasMore = (more != 0);
-                emit hasMoreChanged();
-                setStatus(QStringLiteral("Page %1: loaded %2 keys%3")
-                              .arg(pageNumber())
-                              .arg(m_model.count())
-                              .arg(m_hasMore ? QStringLiteral(" (more available)") : QString()));
+            if (!ferr) {
+                fdb_transaction_destroy(tr);
+                QMetaObject::invokeMethod(this, [this, entries = std::move(entries), more]() mutable {
+                    m_model.setEntries(std::move(entries));
+                    m_hasMore = (more != 0);
+                    emit hasMoreChanged();
+                    setStatus(QStringLiteral("Page %1: loaded %2 keys%3")
+                                  .arg(pageNumber())
+                                  .arg(m_model.count())
+                                  .arg(m_hasMore ? QStringLiteral(" (more available)") : QString()));
+                    setBusy(false);
+                }, Qt::QueuedConnection);
+                return;
             }
-            setBusy(false);
-        }, Qt::QueuedConnection);
-    });
+
+            FDBFuture* onErrFuture = fdb_transaction_on_error(tr, ferr);
+            attachFutureCallback(onErrFuture, [this, tr, attempt](FDBFuture* ef) {
+                const fdb_error_t onErrCode = fdb_future_get_error(ef);
+                fdb_future_destroy(ef);
+                if (!onErrCode) {
+                    (*attempt)();
+                } else {
+                    fdb_transaction_destroy(tr);
+                    QMetaObject::invokeMethod(this, [this, onErrCode]() {
+                        setStatus(QStringLiteral("Read error: %1").arg(QString::fromUtf8(fdb_get_error(onErrCode))));
+                        setBusy(false);
+                    }, Qt::QueuedConnection);
+                }
+            });
+        });
+    };
+
+    (*attempt)();
 }
 
 void FdbClient::setValue(const QString& key, const QString& value, bool isHex) {
-    if (!m_db || m_busy) return;
-    if (m_readOnly) {
-        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
-        return;
-    }
-
     bool okKey = true, okVal = true;
     const QByteArray k = parseInput(key, isHex, &okKey);
     const QByteArray v = parseInput(value, isHex, &okVal);
@@ -521,41 +638,17 @@ void FdbClient::setValue(const QString& key, const QString& value, bool isHex) {
         return;
     }
 
-    setBusy(true);
-    setStatus(QStringLiteral("Writing key..."));
-
-    FDBTransaction* tr = nullptr;
-    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
-    if (err) {
-        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
-        setBusy(false);
-        return;
-    }
-
-    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
-    fdb_transaction_set(tr,
-                        reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
-                        reinterpret_cast<const uint8_t*>(v.constData()), v.size());
-    FDBFuture* future = fdb_transaction_commit(tr);
-
-    attachFutureCallback(future, [this, tr](FDBFuture* f) {
-        const fdb_error_t ferr = fdb_future_get_error(f);
-        fdb_future_destroy(f);
-        fdb_transaction_destroy(tr);
-
-        QMetaObject::invokeMethod(this, [this, ferr]() {
-            if (ferr) {
-                setStatus(QStringLiteral("Write error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
-            } else {
-                setStatus(QStringLiteral("Key saved successfully"));
-                appendAudit(QStringLiteral("SET"), QStringLiteral("Key updated"));
-                setBusy(false);
-                reloadCurrentPageIfLoaded();
-                return;
-            }
-            setBusy(false);
-        }, Qt::QueuedConnection);
-    });
+    runWriteTx(
+        QStringLiteral("Writing key..."),
+        QStringLiteral("Key saved successfully"),
+        QStringLiteral("Write error"),
+        QStringLiteral("SET"),
+        QStringLiteral("%1 (%2 B)").arg(key).arg(v.size()),
+        [k, v](FDBTransaction* tr) {
+            fdb_transaction_set(tr,
+                                reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
+                                reinterpret_cast<const uint8_t*>(v.constData()), v.size());
+        });
 }
 
 void FdbClient::atomicOp(const QString& key, const QString& param, const QString& opName, bool isHex) {
@@ -580,51 +673,21 @@ void FdbClient::atomicOp(const QString& key, const QString& param, const QString
         return;
     }
 
-    setBusy(true);
-    setStatus(QStringLiteral("Applying atomic op (%1)...").arg(opName));
-
-    FDBTransaction* tr = nullptr;
-    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
-    if (err) {
-        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
-        setBusy(false);
-        return;
-    }
-
-    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
-    fdb_transaction_atomic_op(tr,
-                              reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
-                              reinterpret_cast<const uint8_t*>(p.constData()), p.size(),
-                              op);
-    FDBFuture* future = fdb_transaction_commit(tr);
-
-    attachFutureCallback(future, [this, tr, opName](FDBFuture* f) {
-        const fdb_error_t ferr = fdb_future_get_error(f);
-        fdb_future_destroy(f);
-        fdb_transaction_destroy(tr);
-
-        QMetaObject::invokeMethod(this, [this, ferr, opName]() {
-            if (ferr) {
-                setStatus(QStringLiteral("Atomic op error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
-            } else {
-                setStatus(QStringLiteral("Atomic op (%1) applied").arg(opName));
-                appendAudit(QStringLiteral("ATOMIC"), opName);
-                setBusy(false);
-                reloadCurrentPageIfLoaded();
-                return;
-            }
-            setBusy(false);
-        }, Qt::QueuedConnection);
-    });
+    runWriteTx(
+        QStringLiteral("Applying atomic op (%1)...").arg(opName),
+        QStringLiteral("Atomic op (%1) applied").arg(opName),
+        QStringLiteral("Atomic op error"),
+        QStringLiteral("ATOMIC"),
+        QStringLiteral("%1 on %2").arg(opName, key),
+        [k, p, op](FDBTransaction* tr) {
+            fdb_transaction_atomic_op(tr,
+                                      reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
+                                      reinterpret_cast<const uint8_t*>(p.constData()), p.size(),
+                                      op);
+        });
 }
 
 void FdbClient::deleteKey(const QString& key, bool isHex) {
-    if (!m_db || m_busy) return;
-    if (m_readOnly) {
-        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
-        return;
-    }
-
     bool okKey = true;
     const QByteArray k = parseInput(key, isHex, &okKey);
     if (!okKey) {
@@ -632,39 +695,15 @@ void FdbClient::deleteKey(const QString& key, bool isHex) {
         return;
     }
 
-    setBusy(true);
-    setStatus(QStringLiteral("Deleting key..."));
-
-    FDBTransaction* tr = nullptr;
-    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
-    if (err) {
-        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
-        setBusy(false);
-        return;
-    }
-
-    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
-    fdb_transaction_clear(tr, reinterpret_cast<const uint8_t*>(k.constData()), k.size());
-    FDBFuture* future = fdb_transaction_commit(tr);
-
-    attachFutureCallback(future, [this, tr](FDBFuture* f) {
-        const fdb_error_t ferr = fdb_future_get_error(f);
-        fdb_future_destroy(f);
-        fdb_transaction_destroy(tr);
-
-        QMetaObject::invokeMethod(this, [this, ferr]() {
-            if (ferr) {
-                setStatus(QStringLiteral("Delete error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
-            } else {
-                setStatus(QStringLiteral("Key deleted"));
-                appendAudit(QStringLiteral("DELETE"), QStringLiteral("Key deleted"));
-                setBusy(false);
-                reloadCurrentPageIfLoaded();
-                return;
-            }
-            setBusy(false);
-        }, Qt::QueuedConnection);
-    });
+    runWriteTx(
+        QStringLiteral("Deleting key..."),
+        QStringLiteral("Key deleted"),
+        QStringLiteral("Delete error"),
+        QStringLiteral("DELETE"),
+        key,
+        [k](FDBTransaction* tr) {
+            fdb_transaction_clear(tr, reinterpret_cast<const uint8_t*>(k.constData()), k.size());
+        });
 }
 
 QVariantMap FdbClient::parseClusterSummary(const QString& jsonText) {
@@ -700,6 +739,24 @@ QVariantMap FdbClient::parseClusterSummary(const QString& jsonText) {
     summary.insert(QStringLiteral("txStartedHz"), txs.value(QStringLiteral("started")).toObject().value(QStringLiteral("hz")).toDouble());
     summary.insert(QStringLiteral("txCommittedHz"), txs.value(QStringLiteral("committed")).toObject().value(QStringLiteral("hz")).toDouble());
     summary.insert(QStringLiteral("conflictHz"), txs.value(QStringLiteral("conflicted")).toObject().value(QStringLiteral("hz")).toDouble());
+
+    QStringList messages;
+    auto collectMessages = [&messages](const QJsonArray& arr, const QString& prefix) {
+        for (const QJsonValue& item : arr) {
+            if (!item.isObject()) continue;
+            const QJsonObject obj = item.toObject();
+            const QString desc = obj.value(QStringLiteral("description")).toString();
+            const QString name = obj.value(QStringLiteral("name")).toString();
+            const QString text = !desc.isEmpty() ? desc : name;
+            if (!text.isEmpty()) {
+                messages.push_back(prefix.isEmpty() ? text : QStringLiteral("[%1] %2").arg(prefix, text));
+            }
+        }
+    };
+    collectMessages(dbStatus.value(QStringLiteral("messages")).toArray(), QStringLiteral("DB"));
+    collectMessages(client.value(QStringLiteral("messages")).toArray(), QStringLiteral("CLIENT"));
+    collectMessages(cluster.value(QStringLiteral("messages")).toArray(), QStringLiteral("CLUSTER"));
+    summary.insert(QStringLiteral("messages"), messages);
     return summary;
 }
 
@@ -724,41 +781,22 @@ void FdbClient::clearRange(const QString& prefix, bool isHex) {
         ? (m_accessSystemKeys ? QByteArray("\xFF\xFF", 2) : QByteArray("\xFF", 1))
         : strinc(beginKey);
 
-    setBusy(true);
-    setStatus(QStringLiteral("Clearing range..."));
-
-    FDBTransaction* tr = nullptr;
-    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
-    if (err) {
-        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
-        setBusy(false);
-        return;
-    }
-
-    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
-    fdb_transaction_clear_range(tr,
-                                reinterpret_cast<const uint8_t*>(beginKey.constData()), beginKey.size(),
-                                reinterpret_cast<const uint8_t*>(endKey.constData()), endKey.size());
-    FDBFuture* future = fdb_transaction_commit(tr);
-
-    attachFutureCallback(future, [this, tr](FDBFuture* f) {
-        const fdb_error_t ferr = fdb_future_get_error(f);
-        fdb_future_destroy(f);
-        fdb_transaction_destroy(tr);
-
-        QMetaObject::invokeMethod(this, [this, ferr]() {
-            if (ferr) {
-                setStatus(QStringLiteral("Clear range error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
-            } else {
-                m_model.clear();
-                m_hasMore = false;
-                emit hasMoreChanged();
-                setStatus(QStringLiteral("Range cleared successfully"));
-                appendAudit(QStringLiteral("CLEAR_RANGE"), QStringLiteral("Range cleared"));
-            }
-            setBusy(false);
-        }, Qt::QueuedConnection);
-    });
+    runWriteTx(
+        QStringLiteral("Clearing range..."),
+        QStringLiteral("Range cleared successfully"),
+        QStringLiteral("Clear range error"),
+        QStringLiteral("CLEAR_RANGE"),
+        prefix.isEmpty() ? QStringLiteral("(all keys)") : prefix,
+        [beginKey, endKey](FDBTransaction* tr) {
+            fdb_transaction_clear_range(tr,
+                                        reinterpret_cast<const uint8_t*>(beginKey.constData()), beginKey.size(),
+                                        reinterpret_cast<const uint8_t*>(endKey.constData()), endKey.size());
+        },
+        [this]() {
+            m_model.clear();
+            m_hasMore = false;
+            emit hasMoreChanged();
+        });
 }
 
 void FdbClient::exportCurrentToJson(const QString& filePath) {
@@ -807,50 +845,31 @@ void FdbClient::importFromJson(const QString& filePath) {
     }
 
     const QJsonArray arr = doc.array();
-    setBusy(true);
-    setStatus(QStringLiteral("Importing %1 keys...").arg(arr.size()));
-
-    FDBTransaction* tr = nullptr;
-    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
-    if (err) {
-        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
-        setBusy(false);
-        return;
-    }
-
-    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
-    int written = 0;
+    QVector<KeyValueEntry> items;
+    items.reserve(arr.size());
     for (const QJsonValue& item : arr) {
         if (!item.isObject()) continue;
         const QJsonObject obj = item.toObject();
         const QByteArray k = QByteArray::fromHex(obj.value(QStringLiteral("key_hex")).toString().toLatin1());
         const QByteArray v = QByteArray::fromHex(obj.value(QStringLiteral("value_hex")).toString().toLatin1());
         if (k.isEmpty()) continue;
-        fdb_transaction_set(tr,
-                            reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
-                            reinterpret_cast<const uint8_t*>(v.constData()), v.size());
-        ++written;
+        items.push_back({k, v});
     }
+    const int written = items.size();
 
-    FDBFuture* future = fdb_transaction_commit(tr);
-    attachFutureCallback(future, [this, tr, written](FDBFuture* f) {
-        const fdb_error_t ferr = fdb_future_get_error(f);
-        fdb_future_destroy(f);
-        fdb_transaction_destroy(tr);
-
-        QMetaObject::invokeMethod(this, [this, ferr, written]() {
-            if (ferr) {
-                setStatus(QStringLiteral("Import error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
-            } else {
-                setStatus(QStringLiteral("Imported %1 keys successfully").arg(written));
-                appendAudit(QStringLiteral("IMPORT"), QStringLiteral("%1 keys imported").arg(written));
-                setBusy(false);
-                reloadCurrentPageIfLoaded();
-                return;
+    runWriteTx(
+        QStringLiteral("Importing %1 keys...").arg(written),
+        QStringLiteral("Imported %1 keys successfully").arg(written),
+        QStringLiteral("Import error"),
+        QStringLiteral("IMPORT"),
+        QStringLiteral("%1 keys imported").arg(written),
+        [items](FDBTransaction* tr) {
+            for (const auto& entry : items) {
+                fdb_transaction_set(tr,
+                                    reinterpret_cast<const uint8_t*>(entry.key.constData()), entry.key.size(),
+                                    reinterpret_cast<const uint8_t*>(entry.value.constData()), entry.value.size());
             }
-            setBusy(false);
-        }, Qt::QueuedConnection);
-    });
+        });
 }
 
 QStringList FdbClient::profileNames() const {

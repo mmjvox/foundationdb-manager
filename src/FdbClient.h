@@ -7,9 +7,11 @@
 #include <QStringList>
 #include <QVariantMap>
 #include <atomic>
+#include <functional>
 #include <thread>
 
 struct FDB_database;
+struct FDB_transaction;
 
 class FdbClient : public QObject {
     Q_OBJECT
@@ -22,6 +24,8 @@ class FdbClient : public QObject {
     Q_PROPERTY(int sizeLimitBytes READ sizeLimitBytes WRITE setSizeLimitBytes NOTIFY optionsChanged)
     Q_PROPERTY(int locationCacheSize READ locationCacheSize WRITE setLocationCacheSize NOTIFY optionsChanged)
     Q_PROPERTY(int maxWatches READ maxWatches WRITE setMaxWatches NOTIFY optionsChanged)
+    Q_PROPERTY(QString lastClusterFile READ lastClusterFile NOTIFY lastClusterFileChanged)
+    Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY autoConnectChanged)
     Q_PROPERTY(bool hasMore READ hasMore NOTIFY hasMoreChanged)
     Q_PROPERTY(int pageNumber READ pageNumber NOTIFY paginationChanged)
     Q_PROPERTY(bool canGoPrev READ canGoPrev NOTIFY paginationChanged)
@@ -48,6 +52,8 @@ public:
     int sizeLimitBytes() const { return m_sizeLimitBytes; }
     int locationCacheSize() const { return m_locationCacheSize; }
     int maxWatches() const { return m_maxWatches; }
+    QString lastClusterFile() const { return m_lastClusterFile; }
+    bool autoConnect() const { return m_autoConnect; }
     bool hasMore() const { return m_hasMore; }
     int pageNumber() const { return m_pageStack.size() + 1; }
     bool canGoPrev() const { return !m_pageStack.isEmpty(); }
@@ -68,6 +74,7 @@ public:
     void setSizeLimitBytes(int bytes);
     void setLocationCacheSize(int size);
     void setMaxWatches(int maxWatches);
+    void setAutoConnect(bool enabled);
 
     Q_INVOKABLE void connectToCluster(const QString& clusterFilePath);
     Q_INVOKABLE void loadRange(const QString& prefix, int limit = 100, bool isHex = false, bool snapshot = true);
@@ -100,6 +107,8 @@ signals:
     void readOnlyChanged();
     void accessSystemKeysChanged();
     void optionsChanged();
+    void lastClusterFileChanged();
+    void autoConnectChanged();
     void hasMoreChanged();
     void paginationChanged();
     void statusMessageChanged();
@@ -111,6 +120,15 @@ signals:
 private:
     void loadPageInternal(const QByteArray& beginKey, const QByteArray& endKey, int limit, bool snapshot, bool accessSys);
     void reloadCurrentPageIfLoaded();
+    void loadLastSettings();
+    void saveLastSettings() const;
+    void runWriteTx(const QString& startMsg,
+                    const QString& successMsg,
+                    const QString& errorPrefix,
+                    const QString& auditAction,
+                    const QString& auditDetail,
+                    std::function<void(FDB_transaction*)> populate,
+                    std::function<void()> onSuccess = nullptr);
     void setBusy(bool b);
     void setStatus(const QString& msg);
     void appendAudit(const QString& action, const QString& detail);
@@ -134,6 +152,9 @@ private:
     int m_sizeLimitBytes = 0;
     int m_locationCacheSize = 100000;
     int m_maxWatches = 10000;
+    QString m_lastClusterFile;
+    bool m_autoConnect = false;
+    bool m_loadingSettings = false;
     bool m_hasMore = false;
     QByteArray m_activeBeginKey;
     QByteArray m_activeEndKey;

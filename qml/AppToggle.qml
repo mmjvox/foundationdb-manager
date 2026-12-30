@@ -28,6 +28,7 @@ AbstractButton {
         spacing: 7
 
         Rectangle {
+            Layout.alignment: Qt.AlignVCenter
             width: 32
             height: 18
             radius: 9
@@ -41,8 +42,8 @@ AbstractButton {
                 width: 12
                 height: 12
                 radius: 6
-                y: 2
-                x: control.checked ? 16 : 3
+                anchors.verticalCenter: parent.verticalCenter
+                x: control.checked ? (parent.width - width - 3) : 3
                 color: control.checked ? "#ffffff" : "#94a3b8"
 
                 Behavior on x { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
@@ -50,11 +51,13 @@ AbstractButton {
         }
 
         Label {
+            Layout.alignment: Qt.AlignVCenter
             visible: control.text.length > 0
             text: control.text
             color: control.checked ? "#f1f5f9" : "#94a3b8"
             font.pixelSize: 12
             font.weight: control.checked ? Font.Medium : Font.Normal
+            verticalAlignment: Text.AlignVCenter
         }
     }
 }

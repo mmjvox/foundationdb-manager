@@ -56,3 +56,22 @@ set_target_properties(fdb-manager PROPERTIES
     BUILD_RPATH "${FDB_DIR}"
     INSTALL_RPATH "${FDB_DIR}"
 )
+
+option(FDB_MANAGER_BUILD_TESTS "Build unit tests for FdbTuple and KeyValueModel" ON)
+if(FDB_MANAGER_BUILD_TESTS)
+    enable_testing()
+    add_executable(fdb_manager_tests
+        tests/test_core.cpp
+        src/KeyValueModel.h
+        src/KeyValueModel.cpp
+        "${FDB_TUPLE_DIR}/src/FdbTuple.cpp"
+    )
+    target_include_directories(fdb_manager_tests PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${FDB_TUPLE_DIR}/include"
+    )
+    target_link_libraries(fdb_manager_tests PRIVATE
+        Qt6::Core
+    )
+    add_test(NAME fdb_manager_tests COMMAND fdb_manager_tests)
+endif()
