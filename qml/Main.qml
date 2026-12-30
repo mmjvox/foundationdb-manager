@@ -371,7 +371,18 @@ ApplicationWindow {
                         }
                     }
 
-                    Label { text: "Value:"; color: "#c8d0dc" }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: "Value:"; color: "#c8d0dc" }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            text: "Format JSON"
+                            implicitHeight: 24
+                            font.pixelSize: 11
+                            enabled: valueEditor.text.trim().length > 0
+                            onClicked: valueEditor.text = fdbClient.formatJson(valueEditor.text)
+                        }
+                    }
                     ScrollView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true

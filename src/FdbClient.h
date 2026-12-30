@@ -82,6 +82,7 @@ public:
     Q_INVOKABLE QString loadProfile(const QString& name);
     Q_INVOKABLE void deleteProfile(const QString& name);
     Q_INVOKABLE void copyToClipboard(const QString& text);
+    Q_INVOKABLE QString formatJson(const QString& text) const;
     Q_INVOKABLE void clearAuditLog();
     Q_INVOKABLE void queueSet(const QString& key, const QString& value, bool isHex = false);
     Q_INVOKABLE void queueDelete(const QString& key, bool isHex = false);

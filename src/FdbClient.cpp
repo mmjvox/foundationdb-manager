@@ -885,6 +885,15 @@ void FdbClient::copyToClipboard(const QString& text) {
     }
 }
 
+QString FdbClient::formatJson(const QString& text) const {
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8(), &err);
+    if (err.error != QJsonParseError::NoError) {
+        return text;
+    }
+    return QString::fromUtf8(doc.toJson(QJsonDocument::Indented));
+}
+
 void FdbClient::fetchClusterStatus() {
     if (!m_db) return;
     bool expected = false;
