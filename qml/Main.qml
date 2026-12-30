@@ -162,7 +162,7 @@ ApplicationWindow {
                     text: fdbClient.lastClusterFile.length > 0 ? fdbClient.lastClusterFile : defaultClusterFile
                     monospace: true
                     clearable: true
-                    placeholderText: "/path/to/fdb.cluster"
+                    placeholderText: "/path/to/fdb.cluster or desc:id@host:port"
                     onAccepted: if (!fdbClient.busy) fdbClient.connectToCluster(clusterField.text)
                 }
 

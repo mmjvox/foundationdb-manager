@@ -66,6 +66,7 @@ typedef enum {
 } FDBDatabaseOption;
 
 fdb_error_t fdb_create_database(const char* cluster_file_path, FDBDatabase** out_database);
+fdb_error_t fdb_create_database_from_connection_string(const char* connection_string, FDBDatabase** out_database);
 fdb_error_t fdb_database_set_option(FDBDatabase* d,
                                     FDBDatabaseOption option,
                                     const uint8_t* value,

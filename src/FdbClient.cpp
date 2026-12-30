@@ -5,6 +5,7 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QMetaObject>
 #include <QSettings>
@@ -402,17 +403,30 @@ void FdbClient::connectToCluster(const QString& clusterFilePath) {
         m_db = nullptr;
     }
 
-    const QByteArray pathBytes = clusterFilePath.toUtf8();
-    fdb_error_t err = fdb_create_database(pathBytes.constData(), &m_db);
-    if (err || !m_db) {
-        m_connected = false;
-        emit connectedChanged();
-        setStatus(QStringLiteral("Connect failed: %1").arg(QString::fromUtf8(fdb_get_error(err))));
+    const QString target = clusterFilePath.trimmed();
+    if (target.isEmpty()) {
+        setStatus(QStringLiteral("Connect failed: empty cluster file or connection string"));
         setBusy(false);
         return;
     }
 
-    m_lastClusterFile = clusterFilePath.trimmed();
+    const QFileInfo fi(target);
+    const bool isReadableFile = fi.exists() && fi.isFile() && fi.isReadable();
+    const QByteArray targetBytes = target.toUtf8();
+    fdb_error_t err = isReadableFile
+        ? fdb_create_database(targetBytes.constData(), &m_db)
+        : fdb_create_database_from_connection_string(targetBytes.constData(), &m_db);
+    if (err || !m_db) {
+        m_connected = false;
+        emit connectedChanged();
+        setStatus(QStringLiteral("Connect failed (%1): %2")
+                      .arg(isReadableFile ? QStringLiteral("file") : QStringLiteral("connection string"))
+                      .arg(QString::fromUtf8(fdb_get_error(err))));
+        setBusy(false);
+        return;
+    }
+
+    m_lastClusterFile = target;
     emit lastClusterFileChanged();
     saveLastSettings();
 
@@ -425,7 +439,9 @@ void FdbClient::connectToCluster(const QString& clusterFilePath) {
 
     m_connected = true;
     emit connectedChanged();
-    setStatus(QStringLiteral("Connected: %1").arg(clusterFilePath));
+    setStatus(QStringLiteral("Connected (%1): %2")
+                  .arg(isReadableFile ? QStringLiteral("file") : QStringLiteral("connection string"))
+                  .arg(target));
     setBusy(false);
     fetchClusterStatus();
 }
