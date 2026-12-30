@@ -1,11 +1,14 @@
 #include "FdbClient.h"
 #include "fdb_c_min.h"
+#include "fdb/FdbTuple.h"
 
+#include <QFile>
 #include <QMetaObject>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -16,13 +19,18 @@ QByteArray uint8ToByteArray(const uint8_t* ptr, int len) {
     return QByteArray(reinterpret_cast<const char*>(ptr), len);
 }
 
-void applyCommonTxOptions(FDBTransaction* tr, bool accessSystemKeys) {
-    int64_t timeoutMs = 15000;
+void applyCommonTxOptions(FDBTransaction* tr, bool accessSystemKeys, int timeoutMs, int retryLimit, int sizeLimitBytes) {
+    int64_t timeoutVal = timeoutMs > 0 ? timeoutMs : 15000;
     fdb_transaction_set_option(tr, FDB_TR_OPTION_TIMEOUT,
-                               reinterpret_cast<const uint8_t*>(&timeoutMs), sizeof(timeoutMs));
-    int64_t retryLimit = 3;
+                               reinterpret_cast<const uint8_t*>(&timeoutVal), sizeof(timeoutVal));
+    int64_t retryVal = retryLimit >= 0 ? retryLimit : 3;
     fdb_transaction_set_option(tr, FDB_TR_OPTION_RETRY_LIMIT,
-                               reinterpret_cast<const uint8_t*>(&retryLimit), sizeof(retryLimit));
+                               reinterpret_cast<const uint8_t*>(&retryVal), sizeof(retryVal));
+    if (sizeLimitBytes > 0) {
+        int64_t sizeVal = sizeLimitBytes;
+        fdb_transaction_set_option(tr, FDB_TR_OPTION_SIZE_LIMIT,
+                                   reinterpret_cast<const uint8_t*>(&sizeVal), sizeof(sizeVal));
+    }
     if (accessSystemKeys) {
         fdb_transaction_set_option(tr, FDB_TR_OPTION_ACCESS_SYSTEM_KEYS, nullptr, 0);
     }
@@ -73,6 +81,27 @@ void FdbClient::setAccessSystemKeys(bool access) {
     emit accessSystemKeysChanged();
 }
 
+void FdbClient::setTimeoutMs(int ms) {
+    const int clamped = qMax(0, ms);
+    if (m_timeoutMs == clamped) return;
+    m_timeoutMs = clamped;
+    emit optionsChanged();
+}
+
+void FdbClient::setRetryLimit(int limit) {
+    const int clamped = qMax(0, limit);
+    if (m_retryLimit == clamped) return;
+    m_retryLimit = clamped;
+    emit optionsChanged();
+}
+
+void FdbClient::setSizeLimitBytes(int bytes) {
+    const int clamped = qMax(0, bytes);
+    if (m_sizeLimitBytes == clamped) return;
+    m_sizeLimitBytes = clamped;
+    emit optionsChanged();
+}
+
 void FdbClient::setBusy(bool b) {
     if (m_busy == b) return;
     m_busy = b;
@@ -109,19 +138,49 @@ bool FdbClient::ensureNetworkStarted() {
 
 QByteArray FdbClient::parseInput(const QString& text, bool isHex, bool* ok) const {
     if (ok) *ok = true;
-    if (!isHex) {
-        return text.toUtf8();
+    if (isHex) {
+        QString cleaned = text;
+        cleaned.remove(' ');
+        if (cleaned.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive)) {
+            cleaned = cleaned.mid(2);
+        }
+        if (cleaned.size() % 2 != 0) {
+            if (ok) *ok = false;
+            return {};
+        }
+        return QByteArray::fromHex(cleaned.toLatin1());
     }
-    QString cleaned = text;
-    cleaned.remove(' ');
-    if (cleaned.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive)) {
-        cleaned = cleaned.mid(2);
+
+    const QString trimmed = text.trimmed();
+    if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+        const QString asJson = QLatin1Char('[') + trimmed.mid(1, trimmed.size() - 2) + QLatin1Char(']');
+        QJsonParseError parseErr{};
+        const QJsonDocument doc = QJsonDocument::fromJson(asJson.toUtf8(), &parseErr);
+        if (parseErr.error == QJsonParseError::NoError && doc.isArray()) {
+            fdb::FdbTuple tuple;
+            for (const QJsonValue& val : doc.array()) {
+                if (val.isNull()) {
+                    tuple.add(nullptr);
+                } else if (val.isBool()) {
+                    tuple.add(val.toBool());
+                } else if (val.isString()) {
+                    tuple.add(val.toString().toStdString());
+                } else if (val.isDouble()) {
+                    const double d = val.toDouble();
+                    const double i = std::trunc(d);
+                    if (d == i && d >= static_cast<double>(INT64_MIN) && d <= static_cast<double>(INT64_MAX)) {
+                        tuple.add(static_cast<int64_t>(i));
+                    } else {
+                        tuple.add(d);
+                    }
+                }
+            }
+            const auto packed = tuple.pack();
+            return QByteArray(reinterpret_cast<const char*>(packed.data()), static_cast<qsizetype>(packed.size()));
+        }
     }
-    if (cleaned.size() % 2 != 0) {
-        if (ok) *ok = false;
-        return {};
-    }
-    return QByteArray::fromHex(cleaned.toLatin1());
+
+    return text.toUtf8();
 }
 
 QByteArray FdbClient::strinc(const QByteArray& prefix) {
@@ -229,7 +288,7 @@ void FdbClient::loadPageInternal(const QByteArray& beginKey, const QByteArray& e
         return;
     }
 
-    applyCommonTxOptions(tr, accessSys);
+    applyCommonTxOptions(tr, accessSys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
 
     FDBFuture* future = fdb_transaction_get_range(
         tr,
@@ -301,7 +360,7 @@ void FdbClient::setValue(const QString& key, const QString& value, bool isHex) {
         return;
     }
 
-    applyCommonTxOptions(tr, m_accessSystemKeys);
+    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
     fdb_transaction_set(tr,
                         reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
                         reinterpret_cast<const uint8_t*>(v.constData()), v.size());
@@ -348,7 +407,7 @@ void FdbClient::deleteKey(const QString& key, bool isHex) {
         return;
     }
 
-    applyCommonTxOptions(tr, m_accessSystemKeys);
+    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
     fdb_transaction_clear(tr, reinterpret_cast<const uint8_t*>(k.constData()), k.size());
     FDBFuture* future = fdb_transaction_commit(tr);
 
@@ -404,6 +463,151 @@ QVariantMap FdbClient::parseClusterSummary(const QString& jsonText) {
     return summary;
 }
 
+void FdbClient::clearRange(const QString& prefix, bool isHex) {
+    if (!m_db || m_busy) return;
+    if (m_readOnly) {
+        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
+        return;
+    }
+
+    bool ok = true;
+    const QByteArray beginKey = parseInput(prefix, isHex, &ok);
+    if (!ok) {
+        setStatus(QStringLiteral("Invalid hex prefix"));
+        return;
+    }
+    if (beginKey.isEmpty() && !m_accessSystemKeys) {
+        // Keep full user-space clear allowed only when explicitly confirmed from UI
+    }
+
+    const QByteArray endKey = beginKey.isEmpty()
+        ? (m_accessSystemKeys ? QByteArray("\xFF\xFF", 2) : QByteArray("\xFF", 1))
+        : strinc(beginKey);
+
+    setBusy(true);
+    setStatus(QStringLiteral("Clearing range..."));
+
+    FDBTransaction* tr = nullptr;
+    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
+    if (err) {
+        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
+        setBusy(false);
+        return;
+    }
+
+    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
+    fdb_transaction_clear_range(tr,
+                                reinterpret_cast<const uint8_t*>(beginKey.constData()), beginKey.size(),
+                                reinterpret_cast<const uint8_t*>(endKey.constData()), endKey.size());
+    FDBFuture* future = fdb_transaction_commit(tr);
+
+    attachFutureCallback(future, [this, tr](FDBFuture* f) {
+        const fdb_error_t ferr = fdb_future_get_error(f);
+        fdb_future_destroy(f);
+        fdb_transaction_destroy(tr);
+
+        QMetaObject::invokeMethod(this, [this, ferr]() {
+            if (ferr) {
+                setStatus(QStringLiteral("Clear range error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
+            } else {
+                m_model.clear();
+                m_hasMore = false;
+                emit hasMoreChanged();
+                setStatus(QStringLiteral("Range cleared successfully"));
+            }
+            setBusy(false);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void FdbClient::exportCurrentToJson(const QString& filePath) {
+    if (filePath.trimmed().isEmpty()) {
+        setStatus(QStringLiteral("Export path is empty"));
+        return;
+    }
+
+    QJsonArray arr;
+    for (const auto& entry : m_model.entries()) {
+        QJsonObject obj;
+        obj.insert(QStringLiteral("key_hex"), QString::fromLatin1(entry.key.toHex()));
+        obj.insert(QStringLiteral("value_hex"), QString::fromLatin1(entry.value.toHex()));
+        arr.append(obj);
+    }
+
+    QFile file(filePath.trimmed());
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        setStatus(QStringLiteral("Export failed: cannot open file"));
+        return;
+    }
+    file.write(QJsonDocument(arr).toJson(QJsonDocument::Indented));
+    file.close();
+    setStatus(QStringLiteral("Exported %1 keys to %2").arg(arr.size()).arg(filePath.trimmed()));
+}
+
+void FdbClient::importFromJson(const QString& filePath) {
+    if (!m_db || m_busy) return;
+    if (m_readOnly) {
+        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
+        return;
+    }
+
+    QFile file(filePath.trimmed());
+    if (!file.open(QIODevice::ReadOnly)) {
+        setStatus(QStringLiteral("Import failed: cannot open file"));
+        return;
+    }
+
+    QJsonParseError parseErr{};
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseErr);
+    file.close();
+    if (parseErr.error != QJsonParseError::NoError || !doc.isArray()) {
+        setStatus(QStringLiteral("Import failed: invalid JSON array"));
+        return;
+    }
+
+    const QJsonArray arr = doc.array();
+    setBusy(true);
+    setStatus(QStringLiteral("Importing %1 keys...").arg(arr.size()));
+
+    FDBTransaction* tr = nullptr;
+    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
+    if (err) {
+        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
+        setBusy(false);
+        return;
+    }
+
+    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
+    int written = 0;
+    for (const QJsonValue& item : arr) {
+        if (!item.isObject()) continue;
+        const QJsonObject obj = item.toObject();
+        const QByteArray k = QByteArray::fromHex(obj.value(QStringLiteral("key_hex")).toString().toLatin1());
+        const QByteArray v = QByteArray::fromHex(obj.value(QStringLiteral("value_hex")).toString().toLatin1());
+        if (k.isEmpty()) continue;
+        fdb_transaction_set(tr,
+                            reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
+                            reinterpret_cast<const uint8_t*>(v.constData()), v.size());
+        ++written;
+    }
+
+    FDBFuture* future = fdb_transaction_commit(tr);
+    attachFutureCallback(future, [this, tr, written](FDBFuture* f) {
+        const fdb_error_t ferr = fdb_future_get_error(f);
+        fdb_future_destroy(f);
+        fdb_transaction_destroy(tr);
+
+        QMetaObject::invokeMethod(this, [this, ferr, written]() {
+            if (ferr) {
+                setStatus(QStringLiteral("Import error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
+            } else {
+                setStatus(QStringLiteral("Imported %1 keys successfully").arg(written));
+            }
+            setBusy(false);
+        }, Qt::QueuedConnection);
+    });
+}
+
 void FdbClient::fetchClusterStatus() {
     if (!m_db) return;
     bool expected = false;
@@ -422,7 +626,7 @@ void FdbClient::fetchClusterStatus() {
         return;
     }
 
-    applyCommonTxOptions(tr, true);
+    applyCommonTxOptions(tr, true, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
     FDBFuture* future = fdb_transaction_get(tr, reinterpret_cast<const uint8_t*>(kStatusKey),
                                             static_cast<int>(sizeof(kStatusKey) - 1), 1);
 

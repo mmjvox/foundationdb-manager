@@ -42,6 +42,7 @@ public:
 
     QByteArray firstKey() const { return m_entries.isEmpty() ? QByteArray{} : m_entries.first().key; }
     QByteArray lastKey() const { return m_entries.isEmpty() ? QByteArray{} : m_entries.last().key; }
+    const QVector<KeyValueEntry>& entries() const { return m_entries; }
 
 signals:
     void countChanged();

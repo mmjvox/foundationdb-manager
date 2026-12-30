@@ -16,6 +16,9 @@ class FdbClient : public QObject {
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool readOnly READ readOnly WRITE setReadOnly NOTIFY readOnlyChanged)
     Q_PROPERTY(bool accessSystemKeys READ accessSystemKeys WRITE setAccessSystemKeys NOTIFY accessSystemKeysChanged)
+    Q_PROPERTY(int timeoutMs READ timeoutMs WRITE setTimeoutMs NOTIFY optionsChanged)
+    Q_PROPERTY(int retryLimit READ retryLimit WRITE setRetryLimit NOTIFY optionsChanged)
+    Q_PROPERTY(int sizeLimitBytes READ sizeLimitBytes WRITE setSizeLimitBytes NOTIFY optionsChanged)
     Q_PROPERTY(bool hasMore READ hasMore NOTIFY hasMoreChanged)
     Q_PROPERTY(int pageNumber READ pageNumber NOTIFY paginationChanged)
     Q_PROPERTY(bool canGoPrev READ canGoPrev NOTIFY paginationChanged)
@@ -32,6 +35,9 @@ public:
     bool busy() const { return m_busy; }
     bool readOnly() const { return m_readOnly; }
     bool accessSystemKeys() const { return m_accessSystemKeys; }
+    int timeoutMs() const { return m_timeoutMs; }
+    int retryLimit() const { return m_retryLimit; }
+    int sizeLimitBytes() const { return m_sizeLimitBytes; }
     bool hasMore() const { return m_hasMore; }
     int pageNumber() const { return m_pageStack.size() + 1; }
     bool canGoPrev() const { return !m_pageStack.isEmpty(); }
@@ -42,6 +48,9 @@ public:
 
     void setReadOnly(bool ro);
     void setAccessSystemKeys(bool access);
+    void setTimeoutMs(int ms);
+    void setRetryLimit(int limit);
+    void setSizeLimitBytes(int bytes);
 
     Q_INVOKABLE void connectToCluster(const QString& clusterFilePath);
     Q_INVOKABLE void loadRange(const QString& prefix, int limit = 100, bool isHex = false, bool snapshot = true);
@@ -49,6 +58,9 @@ public:
     Q_INVOKABLE void loadPrevPage();
     Q_INVOKABLE void setValue(const QString& key, const QString& value, bool isHex = false);
     Q_INVOKABLE void deleteKey(const QString& key, bool isHex = false);
+    Q_INVOKABLE void clearRange(const QString& prefix, bool isHex = false);
+    Q_INVOKABLE void exportCurrentToJson(const QString& filePath);
+    Q_INVOKABLE void importFromJson(const QString& filePath);
     Q_INVOKABLE void fetchClusterStatus();
 
 signals:
@@ -56,6 +68,7 @@ signals:
     void busyChanged();
     void readOnlyChanged();
     void accessSystemKeysChanged();
+    void optionsChanged();
     void hasMoreChanged();
     void paginationChanged();
     void statusMessageChanged();
@@ -80,6 +93,9 @@ private:
     bool m_busy = false;
     bool m_readOnly = true;
     bool m_accessSystemKeys = false;
+    int m_timeoutMs = 15000;
+    int m_retryLimit = 3;
+    int m_sizeLimitBytes = 0;
     bool m_hasMore = false;
     QByteArray m_activeBeginKey;
     QByteArray m_activeEndKey;

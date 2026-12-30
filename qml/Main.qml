@@ -64,6 +64,29 @@ ApplicationWindow {
                     }
                 }
 
+                Button {
+                    text: "Options"
+                    onClicked: optionsDialog.open()
+                }
+
+                Button {
+                    text: "Export"
+                    enabled: fdbClient.model.count > 0
+                    onClicked: {
+                        ioDialog.isImport = false
+                        ioDialog.open()
+                    }
+                }
+
+                Button {
+                    text: "Import"
+                    enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly
+                    onClicked: {
+                        ioDialog.isImport = true
+                        ioDialog.open()
+                    }
+                }
+
                 CheckBox {
                     text: "Read-Only"
                     checked: fdbClient.readOnly
@@ -101,7 +124,7 @@ ApplicationWindow {
                 TextField {
                     id: prefixField
                     Layout.fillWidth: true
-                    placeholderText: inputHex ? "e.g. 02 68 65 6c 6c 6f" : "Leave empty to scan from start"
+                    placeholderText: inputHex ? "e.g. 02 68 65 6c 6c 6f" : "UTF-8 or tuple e.g. (\"users\", 42)"
                     color: "#eef2f7"
                     background: Rectangle {
                         color: "#12151b"
@@ -152,6 +175,12 @@ ApplicationWindow {
                     text: "Load Range"
                     enabled: fdbClient.connected && !fdbClient.busy
                     onClicked: fdbClient.loadRange(prefixField.text, limitSpin.value, window.inputHex, window.snapshotRead)
+                }
+
+                Button {
+                    text: "Clear Range"
+                    enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly
+                    onClicked: clearRangeDialog.open()
                 }
             }
         }
@@ -363,6 +392,110 @@ ApplicationWindow {
                     Layout.preferredWidth: 20
                     Layout.preferredHeight: 20
                 }
+            }
+        }
+    }
+
+    Dialog {
+        id: ioDialog
+        property bool isImport: false
+        title: isImport ? "Import JSON" : "Export Current Keys to JSON"
+        width: 520
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        contentItem: ColumnLayout {
+            spacing: 8
+            Label {
+                text: ioDialog.isImport ? "JSON file path to import:" : "Destination JSON file path:"
+                color: "#c8d0dc"
+            }
+            TextField {
+                id: ioPathField
+                Layout.fillWidth: true
+                text: "/home/user1/Downloads/Projects/fdbmanager/export.json"
+                color: "#eef2f7"
+                font.family: "monospace"
+                background: Rectangle {
+                    color: "#12151b"
+                    radius: 6
+                    border.color: "#363e4e"
+                }
+            }
+        }
+
+        onAccepted: {
+            if (isImport) {
+                fdbClient.importFromJson(ioPathField.text)
+            } else {
+                fdbClient.exportCurrentToJson(ioPathField.text)
+            }
+        }
+    }
+
+    Dialog {
+        id: clearRangeDialog
+        title: "Confirm Clear Range"
+        width: 440
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Yes | Dialog.No
+
+        contentItem: Label {
+            text: prefixField.text.length > 0
+                  ? ("Delete ALL keys starting with prefix:\n\"" + prefixField.text + "\" ?")
+                  : "WARNING: Prefix is empty!\nDelete ALL keys in the selected keyspace?"
+            color: "#eef2f7"
+            wrapMode: Text.WordWrap
+        }
+
+        onAccepted: fdbClient.clearRange(prefixField.text, window.inputHex)
+    }
+
+    Dialog {
+        id: optionsDialog
+        title: "Transaction Options"
+        width: 420
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok
+
+        contentItem: GridLayout {
+            columns: 2
+            rowSpacing: 10
+            columnSpacing: 12
+
+            Label { text: "Timeout (ms):"; color: "#c8d0dc" }
+            SpinBox {
+                Layout.fillWidth: true
+                from: 100
+                to: 120000
+                stepSize: 500
+                editable: true
+                value: fdbClient.timeoutMs
+                onValueModified: fdbClient.timeoutMs = value
+            }
+
+            Label { text: "Retry Limit:"; color: "#c8d0dc" }
+            SpinBox {
+                Layout.fillWidth: true
+                from: 0
+                to: 100
+                editable: true
+                value: fdbClient.retryLimit
+                onValueModified: fdbClient.retryLimit = value
+            }
+
+            Label { text: "Size Limit (bytes, 0=default):"; color: "#c8d0dc" }
+            SpinBox {
+                Layout.fillWidth: true
+                from: 0
+                to: 10000000
+                stepSize: 1024
+                editable: true
+                value: fdbClient.sizeLimitBytes
+                onValueModified: fdbClient.sizeLimitBytes = value
             }
         }
     }
