@@ -2,8 +2,11 @@
 #include "fdb_c_min.h"
 #include "fdb/FdbTuple.h"
 
+#include <QClipboard>
 #include <QFile>
+#include <QGuiApplication>
 #include <QMetaObject>
+#include <QSettings>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -382,6 +385,62 @@ void FdbClient::setValue(const QString& key, const QString& value, bool isHex) {
     });
 }
 
+void FdbClient::atomicOp(const QString& key, const QString& param, const QString& opName, bool isHex) {
+    if (!m_db || m_busy) return;
+    if (m_readOnly) {
+        setStatus(QStringLiteral("Blocked: Read-Only mode is enabled"));
+        return;
+    }
+
+    FDBMutationType op = FDB_MUTATION_TYPE_ADD;
+    if (opName == QStringLiteral("bit_and")) op = FDB_MUTATION_TYPE_BIT_AND;
+    else if (opName == QStringLiteral("bit_or")) op = FDB_MUTATION_TYPE_BIT_OR;
+    else if (opName == QStringLiteral("bit_xor")) op = FDB_MUTATION_TYPE_BIT_XOR;
+    else if (opName == QStringLiteral("max")) op = FDB_MUTATION_TYPE_MAX;
+    else if (opName == QStringLiteral("min")) op = FDB_MUTATION_TYPE_MIN;
+
+    bool okKey = true, okParam = true;
+    const QByteArray k = parseInput(key, isHex, &okKey);
+    const QByteArray p = parseInput(param, isHex, &okParam);
+    if (!okKey || !okParam) {
+        setStatus(QStringLiteral("Invalid hex input"));
+        return;
+    }
+
+    setBusy(true);
+    setStatus(QStringLiteral("Applying atomic op (%1)...").arg(opName));
+
+    FDBTransaction* tr = nullptr;
+    fdb_error_t err = fdb_database_create_transaction(m_db, &tr);
+    if (err) {
+        setStatus(QStringLiteral("Transaction create error: %1").arg(QString::fromUtf8(fdb_get_error(err))));
+        setBusy(false);
+        return;
+    }
+
+    applyCommonTxOptions(tr, m_accessSystemKeys, m_timeoutMs, m_retryLimit, m_sizeLimitBytes);
+    fdb_transaction_atomic_op(tr,
+                              reinterpret_cast<const uint8_t*>(k.constData()), k.size(),
+                              reinterpret_cast<const uint8_t*>(p.constData()), p.size(),
+                              op);
+    FDBFuture* future = fdb_transaction_commit(tr);
+
+    attachFutureCallback(future, [this, tr, opName](FDBFuture* f) {
+        const fdb_error_t ferr = fdb_future_get_error(f);
+        fdb_future_destroy(f);
+        fdb_transaction_destroy(tr);
+
+        QMetaObject::invokeMethod(this, [this, ferr, opName]() {
+            if (ferr) {
+                setStatus(QStringLiteral("Atomic op error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
+            } else {
+                setStatus(QStringLiteral("Atomic op (%1) applied").arg(opName));
+            }
+            setBusy(false);
+        }, Qt::QueuedConnection);
+    });
+}
+
 void FdbClient::deleteKey(const QString& key, bool isHex) {
     if (!m_db || m_busy) return;
     if (m_readOnly) {
@@ -606,6 +665,68 @@ void FdbClient::importFromJson(const QString& filePath) {
             setBusy(false);
         }, Qt::QueuedConnection);
     });
+}
+
+QStringList FdbClient::profileNames() const {
+    QSettings settings(QStringLiteral("fdbmanager"), QStringLiteral("fdbmanager"));
+    settings.beginGroup(QStringLiteral("profiles"));
+    QStringList names = settings.childGroups();
+    settings.endGroup();
+    names.sort(Qt::CaseInsensitive);
+    return names;
+}
+
+void FdbClient::saveProfile(const QString& name, const QString& clusterFilePath) {
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        setStatus(QStringLiteral("Profile name cannot be empty"));
+        return;
+    }
+    QSettings settings(QStringLiteral("fdbmanager"), QStringLiteral("fdbmanager"));
+    settings.beginGroup(QStringLiteral("profiles/") + trimmed);
+    settings.setValue(QStringLiteral("clusterFile"), clusterFilePath.trimmed());
+    settings.setValue(QStringLiteral("readOnly"), m_readOnly);
+    settings.setValue(QStringLiteral("accessSystemKeys"), m_accessSystemKeys);
+    settings.setValue(QStringLiteral("timeoutMs"), m_timeoutMs);
+    settings.setValue(QStringLiteral("retryLimit"), m_retryLimit);
+    settings.setValue(QStringLiteral("sizeLimitBytes"), m_sizeLimitBytes);
+    settings.endGroup();
+    emit profilesChanged();
+    setStatus(QStringLiteral("Profile saved: %1").arg(trimmed));
+}
+
+QString FdbClient::loadProfile(const QString& name) {
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) return {};
+    QSettings settings(QStringLiteral("fdbmanager"), QStringLiteral("fdbmanager"));
+    settings.beginGroup(QStringLiteral("profiles/") + trimmed);
+    const QString clusterFile = settings.value(QStringLiteral("clusterFile")).toString();
+    setReadOnly(settings.value(QStringLiteral("readOnly"), true).toBool());
+    setAccessSystemKeys(settings.value(QStringLiteral("accessSystemKeys"), false).toBool());
+    setTimeoutMs(settings.value(QStringLiteral("timeoutMs"), 15000).toInt());
+    setRetryLimit(settings.value(QStringLiteral("retryLimit"), 3).toInt());
+    setSizeLimitBytes(settings.value(QStringLiteral("sizeLimitBytes"), 0).toInt());
+    settings.endGroup();
+    setStatus(QStringLiteral("Profile loaded: %1").arg(trimmed));
+    return clusterFile;
+}
+
+void FdbClient::deleteProfile(const QString& name) {
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) return;
+    QSettings settings(QStringLiteral("fdbmanager"), QStringLiteral("fdbmanager"));
+    settings.beginGroup(QStringLiteral("profiles"));
+    settings.remove(trimmed);
+    settings.endGroup();
+    emit profilesChanged();
+    setStatus(QStringLiteral("Profile deleted: %1").arg(trimmed));
+}
+
+void FdbClient::copyToClipboard(const QString& text) {
+    if (auto* cb = QGuiApplication::clipboard()) {
+        cb->setText(text);
+        setStatus(QStringLiteral("Copied to clipboard (%1 chars)").arg(text.size()));
+    }
 }
 
 void FdbClient::fetchClusterStatus() {

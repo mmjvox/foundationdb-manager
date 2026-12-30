@@ -70,6 +70,11 @@ ApplicationWindow {
                 }
 
                 Button {
+                    text: "Profiles"
+                    onClicked: profilesDialog.open()
+                }
+
+                Button {
                     text: "Export"
                     enabled: fdbClient.model.count > 0
                     onClicked: {
@@ -352,6 +357,38 @@ ApplicationWindow {
                             onClicked: fdbClient.deleteKey(keyEditor.text, window.inputHex)
                         }
 
+                        Button {
+                            text: "Copy Key"
+                            enabled: keyEditor.text.length > 0
+                            onClicked: fdbClient.copyToClipboard(keyEditor.text)
+                        }
+
+                        Button {
+                            text: "Copy Value"
+                            enabled: valueEditor.text.length > 0
+                            onClicked: fdbClient.copyToClipboard(valueEditor.text)
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Label { text: "Atomic Op:"; color: "#c8d0dc" }
+
+                        ComboBox {
+                            id: atomicOpCombo
+                            model: ["add", "bit_and", "bit_or", "bit_xor", "max", "min"]
+                        }
+
+                        Button {
+                            text: "Apply Atomic"
+                            enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly && keyEditor.text.length > 0
+                            onClicked: fdbClient.atomicOp(keyEditor.text, valueEditor.text, atomicOpCombo.currentText, window.inputHex)
+                        }
+
                         Item { Layout.fillWidth: true }
                     }
                 }
@@ -392,6 +429,91 @@ ApplicationWindow {
                     Layout.preferredWidth: 20
                     Layout.preferredHeight: 20
                 }
+            }
+        }
+    }
+
+    Dialog {
+        id: profilesDialog
+        title: "Connection Profiles"
+        width: 480
+        height: 360
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Close
+
+        contentItem: ColumnLayout {
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                TextField {
+                    id: profileNameField
+                    Layout.fillWidth: true
+                    placeholderText: "Profile name (e.g. local, staging, prod)"
+                    color: "#eef2f7"
+                    background: Rectangle {
+                        color: "#12151b"
+                        radius: 6
+                        border.color: "#363e4e"
+                    }
+                }
+
+                Button {
+                    text: "Save Current"
+                    enabled: profileNameField.text.trim().length > 0
+                    onClicked: {
+                        fdbClient.saveProfile(profileNameField.text, clusterField.text)
+                        profileNameField.text = ""
+                    }
+                }
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 4
+                model: fdbClient.profileNames
+
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: 40
+                    radius: 6
+                    color: "#141820"
+                    border.color: "#252c38"
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        spacing: 6
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: "#eef2f7"
+                            font.bold: true
+                        }
+
+                        Button {
+                            text: "Load"
+                            onClicked: {
+                                var cf = fdbClient.loadProfile(modelData)
+                                if (cf.length > 0) clusterField.text = cf
+                                profilesDialog.close()
+                            }
+                        }
+
+                        Button {
+                            text: "Delete"
+                            onClicked: fdbClient.deleteProfile(modelData)
+                        }
+                    }
+                }
+
+                ScrollBar.vertical: ScrollBar {}
             }
         }
     }
@@ -510,6 +632,14 @@ ApplicationWindow {
         standardButtons: Dialog.Close
 
         property bool showRawJson: false
+        property bool autoRefresh: false
+
+        Timer {
+            interval: 5000
+            repeat: true
+            running: statusDialog.visible && statusDialog.autoRefresh && fdbClient.connected
+            onTriggered: fdbClient.fetchClusterStatus()
+        }
 
         contentItem: ColumnLayout {
             spacing: 10
@@ -571,6 +701,12 @@ ApplicationWindow {
                     text: "Show Raw JSON"
                     checked: statusDialog.showRawJson
                     onToggled: statusDialog.showRawJson = checked
+                    palette.windowText: "#d8dee9"
+                }
+                CheckBox {
+                    text: "Auto-Refresh (5s)"
+                    checked: statusDialog.autoRefresh
+                    onToggled: statusDialog.autoRefresh = checked
                     palette.windowText: "#d8dee9"
                 }
                 Item { Layout.fillWidth: true }

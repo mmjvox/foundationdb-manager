@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 #include <atomic>
 #include <thread>
@@ -25,6 +26,7 @@ class FdbClient : public QObject {
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
     Q_PROPERTY(QString clusterStatusJson READ clusterStatusJson NOTIFY clusterStatusJsonChanged)
     Q_PROPERTY(QVariantMap clusterSummary READ clusterSummary NOTIFY clusterStatusJsonChanged)
+    Q_PROPERTY(QStringList profileNames READ profileNames NOTIFY profilesChanged)
     Q_PROPERTY(KeyValueModel* model READ model CONSTANT)
 
 public:
@@ -44,6 +46,7 @@ public:
     QString statusMessage() const { return m_statusMessage; }
     QString clusterStatusJson() const { return m_clusterStatusJson; }
     QVariantMap clusterSummary() const { return m_clusterSummary; }
+    QStringList profileNames() const;
     KeyValueModel* model() { return &m_model; }
 
     void setReadOnly(bool ro);
@@ -57,11 +60,16 @@ public:
     Q_INVOKABLE void loadNextPage();
     Q_INVOKABLE void loadPrevPage();
     Q_INVOKABLE void setValue(const QString& key, const QString& value, bool isHex = false);
+    Q_INVOKABLE void atomicOp(const QString& key, const QString& param, const QString& opName, bool isHex = false);
     Q_INVOKABLE void deleteKey(const QString& key, bool isHex = false);
     Q_INVOKABLE void clearRange(const QString& prefix, bool isHex = false);
     Q_INVOKABLE void exportCurrentToJson(const QString& filePath);
     Q_INVOKABLE void importFromJson(const QString& filePath);
     Q_INVOKABLE void fetchClusterStatus();
+    Q_INVOKABLE void saveProfile(const QString& name, const QString& clusterFilePath);
+    Q_INVOKABLE QString loadProfile(const QString& name);
+    Q_INVOKABLE void deleteProfile(const QString& name);
+    Q_INVOKABLE void copyToClipboard(const QString& text);
 
 signals:
     void connectedChanged();
@@ -73,6 +81,7 @@ signals:
     void paginationChanged();
     void statusMessageChanged();
     void clusterStatusJsonChanged();
+    void profilesChanged();
 
 private:
     void loadPageInternal(const QByteArray& beginKey, const QByteArray& endKey, int limit, bool snapshot, bool accessSys);

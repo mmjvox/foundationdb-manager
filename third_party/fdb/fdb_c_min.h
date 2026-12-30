@@ -82,9 +82,23 @@ FDBFuture* fdb_transaction_get_range(FDBTransaction* tr,
                                      FDBStreamingMode mode, int iteration,
                                      fdb_bool_t snapshot, fdb_bool_t reverse);
 
+typedef enum {
+    FDB_MUTATION_TYPE_ADD = 2,
+    FDB_MUTATION_TYPE_BIT_AND = 6,
+    FDB_MUTATION_TYPE_BIT_OR = 7,
+    FDB_MUTATION_TYPE_BIT_XOR = 8,
+    FDB_MUTATION_TYPE_MAX = 12,
+    FDB_MUTATION_TYPE_MIN = 13
+} FDBMutationType;
+
 void fdb_transaction_set(FDBTransaction* tr,
                          const uint8_t* key_name, int key_name_length,
                          const uint8_t* value, int value_length);
+
+void fdb_transaction_atomic_op(FDBTransaction* tr,
+                               const uint8_t* key_name, int key_name_length,
+                               const uint8_t* param, int param_length,
+                               FDBMutationType operation_type);
 
 void fdb_transaction_clear(FDBTransaction* tr,
                            const uint8_t* key_name, int key_name_length);
