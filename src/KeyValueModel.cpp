@@ -13,14 +13,14 @@ KeyValueModel::KeyValueModel(QObject* parent)
 
 int KeyValueModel::rowCount(const QModelIndex& parent) const {
     if (parent.isValid()) return 0;
-    return m_entries.size();
+    return m_visibleIndices.size();
 }
 
 QVariant KeyValueModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_entries.size())
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_visibleIndices.size())
         return {};
 
-    const auto& entry = m_entries.at(index.row());
+    const auto& entry = m_entries.at(m_visibleIndices.at(index.row()));
     switch (role) {
     case KeyRole:
         return formatBytes(entry.key, m_showHex);
@@ -54,8 +54,8 @@ void KeyValueModel::setShowHex(bool showHex) {
     if (m_showHex == showHex) return;
     m_showHex = showHex;
     emit showHexChanged();
-    if (!m_entries.isEmpty()) {
-        emit dataChanged(index(0, 0), index(m_entries.size() - 1, 0), {KeyRole, ValueRole});
+    if (!m_visibleIndices.isEmpty()) {
+        emit dataChanged(index(0, 0), index(m_visibleIndices.size() - 1, 0), {KeyRole, ValueRole});
     }
 }
 
@@ -63,14 +63,43 @@ void KeyValueModel::setShowTuple(bool showTuple) {
     if (m_showTuple == showTuple) return;
     m_showTuple = showTuple;
     emit showTupleChanged();
-    if (!m_entries.isEmpty()) {
-        emit dataChanged(index(0, 0), index(m_entries.size() - 1, 0), {KeyRole, ValueRole});
+    if (!m_visibleIndices.isEmpty()) {
+        emit dataChanged(index(0, 0), index(m_visibleIndices.size() - 1, 0), {KeyRole, ValueRole});
+    }
+}
+
+void KeyValueModel::setFilterText(const QString& text) {
+    if (m_filterText == text) return;
+    m_filterText = text;
+    emit filterTextChanged();
+    beginResetModel();
+    rebuildFilter();
+    endResetModel();
+    emit countChanged();
+}
+
+void KeyValueModel::rebuildFilter() {
+    m_visibleIndices.clear();
+    if (m_filterText.isEmpty()) {
+        m_visibleIndices.reserve(m_entries.size());
+        for (int i = 0; i < m_entries.size(); ++i) {
+            m_visibleIndices.push_back(i);
+        }
+        return;
+    }
+    for (int i = 0; i < m_entries.size(); ++i) {
+        const QString k = formatBytes(m_entries[i].key, m_showHex);
+        const QString v = formatBytes(m_entries[i].value, m_showHex);
+        if (k.contains(m_filterText, Qt::CaseInsensitive) || v.contains(m_filterText, Qt::CaseInsensitive)) {
+            m_visibleIndices.push_back(i);
+        }
     }
 }
 
 void KeyValueModel::setEntries(QVector<KeyValueEntry> entries) {
     beginResetModel();
     m_entries = std::move(entries);
+    rebuildFilter();
     endResetModel();
     emit countChanged();
 }
@@ -79,6 +108,7 @@ void KeyValueModel::clear() {
     if (m_entries.isEmpty()) return;
     beginResetModel();
     m_entries.clear();
+    m_visibleIndices.clear();
     endResetModel();
     emit countChanged();
 }

@@ -218,10 +218,29 @@ ApplicationWindow {
                     anchors.margins: 8
                     spacing: 6
 
-                    Label {
-                        text: "Keys (" + fdbClient.model.count + (fdbClient.hasMore ? "+" : "") + ")"
-                        color: "#9aa5b5"
-                        font.bold: true
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Label {
+                            text: "Keys (" + fdbClient.model.count + (fdbClient.hasMore ? "+" : "") + ")"
+                            color: "#9aa5b5"
+                            font.bold: true
+                        }
+
+                        TextField {
+                            Layout.fillWidth: true
+                            placeholderText: "Filter loaded keys..."
+                            color: "#eef2f7"
+                            implicitHeight: 28
+                            background: Rectangle {
+                                color: "#12151b"
+                                radius: 6
+                                border.color: "#363e4e"
+                            }
+                            text: fdbClient.model.filterText
+                            onTextEdited: fdbClient.model.filterText = text
+                        }
                     }
 
                     Flow {

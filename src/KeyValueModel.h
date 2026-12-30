@@ -15,6 +15,7 @@ class KeyValueModel : public QAbstractListModel {
     Q_PROPERTY(bool showHex READ showHex WRITE setShowHex NOTIFY showHexChanged)
     Q_PROPERTY(bool showTuple READ showTuple WRITE setShowTuple NOTIFY showTupleChanged)
     Q_PROPERTY(QStringList detectedPrefixes READ detectedPrefixes NOTIFY countChanged)
+    Q_PROPERTY(QString filterText READ filterText WRITE setFilterText NOTIFY filterTextChanged)
 
 public:
     enum Roles {
@@ -32,11 +33,13 @@ public:
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return m_entries.size(); }
+    int count() const { return m_visibleIndices.size(); }
     bool showHex() const { return m_showHex; }
     void setShowHex(bool showHex);
     bool showTuple() const { return m_showTuple; }
     void setShowTuple(bool showTuple);
+    QString filterText() const { return m_filterText; }
+    void setFilterText(const QString& text);
 
     void setEntries(QVector<KeyValueEntry> entries);
     void clear();
@@ -50,12 +53,16 @@ signals:
     void countChanged();
     void showHexChanged();
     void showTupleChanged();
+    void filterTextChanged();
 
 private:
+    void rebuildFilter();
     QString formatBytes(const QByteArray& bytes, bool forceHex) const;
     QString tryDecodeTuple(const QByteArray& bytes) const;
 
     QVector<KeyValueEntry> m_entries;
+    QVector<int> m_visibleIndices;
+    QString m_filterText;
     bool m_showHex = false;
     bool m_showTuple = true;
 };
