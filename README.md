@@ -23,7 +23,7 @@ A lightweight **Qt 6 / QML + C++20** GUI manager for **FoundationDB** using nati
 ## Build
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/Qt/6.10.3/gcc_64
+cmake -S . -B build
 cmake --build build
 ./build/fdb-manager
 ```
