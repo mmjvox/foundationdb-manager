@@ -57,7 +57,19 @@ fdb_error_t fdb_setup_network(void);
 fdb_error_t fdb_run_network(void);
 fdb_error_t fdb_stop_network(void);
 
+typedef enum {
+    FDB_DB_OPTION_LOCATION_CACHE_SIZE = 10,
+    FDB_DB_OPTION_MAX_WATCHES = 20,
+    FDB_DB_OPTION_TRANSACTION_TIMEOUT = 500,
+    FDB_DB_OPTION_TRANSACTION_RETRY_LIMIT = 501,
+    FDB_DB_OPTION_TRANSACTION_SIZE_LIMIT = 503
+} FDBDatabaseOption;
+
 fdb_error_t fdb_create_database(const char* cluster_file_path, FDBDatabase** out_database);
+fdb_error_t fdb_database_set_option(FDBDatabase* d,
+                                    FDBDatabaseOption option,
+                                    const uint8_t* value,
+                                    int value_length);
 void fdb_database_destroy(FDBDatabase* d);
 
 fdb_error_t fdb_database_create_transaction(FDBDatabase* d, FDBTransaction** out_transaction);

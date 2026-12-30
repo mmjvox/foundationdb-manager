@@ -20,6 +20,8 @@ class FdbClient : public QObject {
     Q_PROPERTY(int timeoutMs READ timeoutMs WRITE setTimeoutMs NOTIFY optionsChanged)
     Q_PROPERTY(int retryLimit READ retryLimit WRITE setRetryLimit NOTIFY optionsChanged)
     Q_PROPERTY(int sizeLimitBytes READ sizeLimitBytes WRITE setSizeLimitBytes NOTIFY optionsChanged)
+    Q_PROPERTY(int locationCacheSize READ locationCacheSize WRITE setLocationCacheSize NOTIFY optionsChanged)
+    Q_PROPERTY(int maxWatches READ maxWatches WRITE setMaxWatches NOTIFY optionsChanged)
     Q_PROPERTY(bool hasMore READ hasMore NOTIFY hasMoreChanged)
     Q_PROPERTY(int pageNumber READ pageNumber NOTIFY paginationChanged)
     Q_PROPERTY(bool canGoPrev READ canGoPrev NOTIFY paginationChanged)
@@ -43,6 +45,8 @@ public:
     int timeoutMs() const { return m_timeoutMs; }
     int retryLimit() const { return m_retryLimit; }
     int sizeLimitBytes() const { return m_sizeLimitBytes; }
+    int locationCacheSize() const { return m_locationCacheSize; }
+    int maxWatches() const { return m_maxWatches; }
     bool hasMore() const { return m_hasMore; }
     int pageNumber() const { return m_pageStack.size() + 1; }
     bool canGoPrev() const { return !m_pageStack.isEmpty(); }
@@ -60,6 +64,8 @@ public:
     void setTimeoutMs(int ms);
     void setRetryLimit(int limit);
     void setSizeLimitBytes(int bytes);
+    void setLocationCacheSize(int size);
+    void setMaxWatches(int maxWatches);
 
     Q_INVOKABLE void connectToCluster(const QString& clusterFilePath);
     Q_INVOKABLE void loadRange(const QString& prefix, int limit = 100, bool isHex = false, bool snapshot = true);
@@ -119,6 +125,8 @@ private:
     int m_timeoutMs = 15000;
     int m_retryLimit = 3;
     int m_sizeLimitBytes = 0;
+    int m_locationCacheSize = 100000;
+    int m_maxWatches = 10000;
     bool m_hasMore = false;
     QByteArray m_activeBeginKey;
     QByteArray m_activeEndKey;

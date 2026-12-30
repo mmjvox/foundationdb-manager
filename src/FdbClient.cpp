@@ -106,6 +106,30 @@ void FdbClient::setSizeLimitBytes(int bytes) {
     emit optionsChanged();
 }
 
+void FdbClient::setLocationCacheSize(int size) {
+    const int clamped = qMax(1, size);
+    if (m_locationCacheSize == clamped) return;
+    m_locationCacheSize = clamped;
+    if (m_db) {
+        const int64_t val = m_locationCacheSize;
+        fdb_database_set_option(m_db, FDB_DB_OPTION_LOCATION_CACHE_SIZE,
+                                reinterpret_cast<const uint8_t*>(&val), sizeof(val));
+    }
+    emit optionsChanged();
+}
+
+void FdbClient::setMaxWatches(int maxWatches) {
+    const int clamped = qMax(1, maxWatches);
+    if (m_maxWatches == clamped) return;
+    m_maxWatches = clamped;
+    if (m_db) {
+        const int64_t val = m_maxWatches;
+        fdb_database_set_option(m_db, FDB_DB_OPTION_MAX_WATCHES,
+                                reinterpret_cast<const uint8_t*>(&val), sizeof(val));
+    }
+    emit optionsChanged();
+}
+
 void FdbClient::setBusy(bool b) {
     if (m_busy == b) return;
     m_busy = b;

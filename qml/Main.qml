@@ -761,6 +761,28 @@ ApplicationWindow {
                 value: fdbClient.sizeLimitBytes
                 onValueModified: fdbClient.sizeLimitBytes = value
             }
+
+            Label { text: "Location Cache Size:"; color: "#c8d0dc" }
+            SpinBox {
+                Layout.fillWidth: true
+                from: 1000
+                to: 10000000
+                stepSize: 10000
+                editable: true
+                value: fdbClient.locationCacheSize
+                onValueModified: fdbClient.locationCacheSize = value
+            }
+
+            Label { text: "Max Watches:"; color: "#c8d0dc" }
+            SpinBox {
+                Layout.fillWidth: true
+                from: 1
+                to: 1000000
+                stepSize: 1000
+                editable: true
+                value: fdbClient.maxWatches
+                onValueModified: fdbClient.maxWatches = value
+            }
         }
     }
 
