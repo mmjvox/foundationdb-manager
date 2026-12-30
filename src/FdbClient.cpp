@@ -3,6 +3,7 @@
 #include "fdb/FdbTuple.h"
 
 #include <QClipboard>
+#include <QDateTime>
 #include <QFile>
 #include <QGuiApplication>
 #include <QMetaObject>
@@ -115,6 +116,21 @@ void FdbClient::setStatus(const QString& msg) {
     if (m_statusMessage == msg) return;
     m_statusMessage = msg;
     emit statusMessageChanged();
+}
+
+void FdbClient::appendAudit(const QString& action, const QString& detail) {
+    const QString ts = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
+    m_auditLog.prepend(QStringLiteral("[%1] %2: %3").arg(ts, action, detail));
+    if (m_auditLog.size() > 500) {
+        m_auditLog.removeLast();
+    }
+    emit auditLogChanged();
+}
+
+void FdbClient::clearAuditLog() {
+    if (m_auditLog.isEmpty()) return;
+    m_auditLog.clear();
+    emit auditLogChanged();
 }
 
 bool FdbClient::ensureNetworkStarted() {
@@ -379,6 +395,7 @@ void FdbClient::setValue(const QString& key, const QString& value, bool isHex) {
                 setStatus(QStringLiteral("Write error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
             } else {
                 setStatus(QStringLiteral("Key saved successfully"));
+                appendAudit(QStringLiteral("SET"), QStringLiteral("Key updated"));
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -435,6 +452,7 @@ void FdbClient::atomicOp(const QString& key, const QString& param, const QString
                 setStatus(QStringLiteral("Atomic op error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
             } else {
                 setStatus(QStringLiteral("Atomic op (%1) applied").arg(opName));
+                appendAudit(QStringLiteral("ATOMIC"), opName);
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -480,6 +498,7 @@ void FdbClient::deleteKey(const QString& key, bool isHex) {
                 setStatus(QStringLiteral("Delete error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
             } else {
                 setStatus(QStringLiteral("Key deleted"));
+                appendAudit(QStringLiteral("DELETE"), QStringLiteral("Key deleted"));
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -573,6 +592,7 @@ void FdbClient::clearRange(const QString& prefix, bool isHex) {
                 m_hasMore = false;
                 emit hasMoreChanged();
                 setStatus(QStringLiteral("Range cleared successfully"));
+                appendAudit(QStringLiteral("CLEAR_RANGE"), QStringLiteral("Range cleared"));
             }
             setBusy(false);
         }, Qt::QueuedConnection);
@@ -661,6 +681,7 @@ void FdbClient::importFromJson(const QString& filePath) {
                 setStatus(QStringLiteral("Import error: %1").arg(QString::fromUtf8(fdb_get_error(ferr))));
             } else {
                 setStatus(QStringLiteral("Imported %1 keys successfully").arg(written));
+                appendAudit(QStringLiteral("IMPORT"), QStringLiteral("%1 keys imported").arg(written));
             }
             setBusy(false);
         }, Qt::QueuedConnection);

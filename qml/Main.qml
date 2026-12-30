@@ -75,6 +75,11 @@ ApplicationWindow {
                 }
 
                 Button {
+                    text: "Log"
+                    onClicked: auditDialog.open()
+                }
+
+                Button {
                     text: "Export"
                     enabled: fdbClient.model.count > 0
                     onClicked: {
@@ -429,6 +434,60 @@ ApplicationWindow {
                     Layout.preferredWidth: 20
                     Layout.preferredHeight: 20
                 }
+            }
+        }
+    }
+
+    Dialog {
+        id: auditDialog
+        title: "Audit Log (" + fdbClient.auditLog.length + ")"
+        width: 560
+        height: 400
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Close
+
+        contentItem: ColumnLayout {
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: "Clear Log"
+                    enabled: fdbClient.auditLog.length > 0
+                    onClicked: fdbClient.clearAuditLog()
+                }
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 4
+                model: fdbClient.auditLog
+
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: 30
+                    radius: 4
+                    color: "#141820"
+                    border.color: "#252c38"
+
+                    Label {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        verticalAlignment: Text.AlignVCenter
+                        text: modelData
+                        color: "#c8d0dc"
+                        font.family: "monospace"
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                    }
+                }
+
+                ScrollBar.vertical: ScrollBar {}
             }
         }
     }

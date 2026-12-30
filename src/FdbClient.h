@@ -27,6 +27,7 @@ class FdbClient : public QObject {
     Q_PROPERTY(QString clusterStatusJson READ clusterStatusJson NOTIFY clusterStatusJsonChanged)
     Q_PROPERTY(QVariantMap clusterSummary READ clusterSummary NOTIFY clusterStatusJsonChanged)
     Q_PROPERTY(QStringList profileNames READ profileNames NOTIFY profilesChanged)
+    Q_PROPERTY(QStringList auditLog READ auditLog NOTIFY auditLogChanged)
     Q_PROPERTY(KeyValueModel* model READ model CONSTANT)
 
 public:
@@ -47,6 +48,7 @@ public:
     QString clusterStatusJson() const { return m_clusterStatusJson; }
     QVariantMap clusterSummary() const { return m_clusterSummary; }
     QStringList profileNames() const;
+    QStringList auditLog() const { return m_auditLog; }
     KeyValueModel* model() { return &m_model; }
 
     void setReadOnly(bool ro);
@@ -70,6 +72,7 @@ public:
     Q_INVOKABLE QString loadProfile(const QString& name);
     Q_INVOKABLE void deleteProfile(const QString& name);
     Q_INVOKABLE void copyToClipboard(const QString& text);
+    Q_INVOKABLE void clearAuditLog();
 
 signals:
     void connectedChanged();
@@ -82,11 +85,13 @@ signals:
     void statusMessageChanged();
     void clusterStatusJsonChanged();
     void profilesChanged();
+    void auditLogChanged();
 
 private:
     void loadPageInternal(const QByteArray& beginKey, const QByteArray& endKey, int limit, bool snapshot, bool accessSys);
     void setBusy(bool b);
     void setStatus(const QString& msg);
+    void appendAudit(const QString& action, const QString& detail);
     bool ensureNetworkStarted();
     QByteArray parseInput(const QString& text, bool isHex, bool* ok = nullptr) const;
     static QByteArray strinc(const QByteArray& prefix);
@@ -115,4 +120,5 @@ private:
     QString m_statusMessage = QStringLiteral("Disconnected");
     QString m_clusterStatusJson;
     QVariantMap m_clusterSummary;
+    QStringList m_auditLog;
 };
