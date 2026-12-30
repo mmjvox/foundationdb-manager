@@ -1,0 +1,55 @@
+#pragma once
+
+#include <QAbstractListModel>
+#include <QByteArray>
+#include <QVector>
+
+struct KeyValueEntry {
+    QByteArray key;
+    QByteArray value;
+};
+
+class KeyValueModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(bool showHex READ showHex WRITE setShowHex NOTIFY showHexChanged)
+    Q_PROPERTY(bool showTuple READ showTuple WRITE setShowTuple NOTIFY showTupleChanged)
+
+public:
+    enum Roles {
+        KeyRole = Qt::UserRole + 1,
+        ValueRole,
+        KeyHexRole,
+        ValueHexRole,
+        KeySizeRole,
+        ValueSizeRole
+    };
+
+    explicit KeyValueModel(QObject* parent = nullptr);
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    int count() const { return m_entries.size(); }
+    bool showHex() const { return m_showHex; }
+    void setShowHex(bool showHex);
+    bool showTuple() const { return m_showTuple; }
+    void setShowTuple(bool showTuple);
+
+    void setEntries(QVector<KeyValueEntry> entries);
+    void clear();
+
+signals:
+    void countChanged();
+    void showHexChanged();
+    void showTupleChanged();
+
+private:
+    QString formatBytes(const QByteArray& bytes, bool forceHex) const;
+    QString tryDecodeTuple(const QByteArray& bytes) const;
+
+    QVector<KeyValueEntry> m_entries;
+    bool m_showHex = false;
+    bool m_showTuple = true;
+};

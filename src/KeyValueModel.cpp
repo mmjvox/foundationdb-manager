@@ -1,0 +1,144 @@
+#include "KeyValueModel.h"
+#include "fdb/FdbTuple.h"
+
+#include <QString>
+#include <QStringList>
+#include <span>
+#include <sstream>
+#include <variant>
+
+KeyValueModel::KeyValueModel(QObject* parent)
+    : QAbstractListModel(parent) {}
+
+int KeyValueModel::rowCount(const QModelIndex& parent) const {
+    if (parent.isValid()) return 0;
+    return m_entries.size();
+}
+
+QVariant KeyValueModel::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_entries.size())
+        return {};
+
+    const auto& entry = m_entries.at(index.row());
+    switch (role) {
+    case KeyRole:
+        return formatBytes(entry.key, m_showHex);
+    case ValueRole:
+        return formatBytes(entry.value, m_showHex);
+    case KeyHexRole:
+        return QString::fromLatin1(entry.key.toHex(' '));
+    case ValueHexRole:
+        return QString::fromLatin1(entry.value.toHex(' '));
+    case KeySizeRole:
+        return entry.key.size();
+    case ValueSizeRole:
+        return entry.value.size();
+    default:
+        return {};
+    }
+}
+
+QHash<int, QByteArray> KeyValueModel::roleNames() const {
+    return {
+        {KeyRole, "keyText"},
+        {ValueRole, "valueText"},
+        {KeyHexRole, "keyHex"},
+        {ValueHexRole, "valueHex"},
+        {KeySizeRole, "keySize"},
+        {ValueSizeRole, "valueSize"}
+    };
+}
+
+void KeyValueModel::setShowHex(bool showHex) {
+    if (m_showHex == showHex) return;
+    m_showHex = showHex;
+    emit showHexChanged();
+    if (!m_entries.isEmpty()) {
+        emit dataChanged(index(0, 0), index(m_entries.size() - 1, 0), {KeyRole, ValueRole});
+    }
+}
+
+void KeyValueModel::setShowTuple(bool showTuple) {
+    if (m_showTuple == showTuple) return;
+    m_showTuple = showTuple;
+    emit showTupleChanged();
+    if (!m_entries.isEmpty()) {
+        emit dataChanged(index(0, 0), index(m_entries.size() - 1, 0), {KeyRole, ValueRole});
+    }
+}
+
+void KeyValueModel::setEntries(QVector<KeyValueEntry> entries) {
+    beginResetModel();
+    m_entries = std::move(entries);
+    endResetModel();
+    emit countChanged();
+}
+
+void KeyValueModel::clear() {
+    if (m_entries.isEmpty()) return;
+    beginResetModel();
+    m_entries.clear();
+    endResetModel();
+    emit countChanged();
+}
+
+QString KeyValueModel::tryDecodeTuple(const QByteArray& bytes) const {
+    if (bytes.isEmpty()) return {};
+    try {
+        std::span<const std::uint8_t> span(
+            reinterpret_cast<const std::uint8_t*>(bytes.constData()),
+            static_cast<std::size_t>(bytes.size()));
+        const auto tuple = fdb::FdbTuple::unpack(span);
+        if (tuple.empty()) return {};
+
+        QStringList parts;
+        parts.reserve(static_cast<qsizetype>(tuple.size()));
+        for (const auto& elem : tuple.elements()) {
+            std::visit([&parts](const auto& v) {
+                using T = std::decay_t<decltype(v)>;
+                if constexpr (std::is_same_v<T, std::nullptr_t>) {
+                    parts.push_back(QStringLiteral("null"));
+                } else if constexpr (std::is_same_v<T, bool>) {
+                    parts.push_back(v ? QStringLiteral("true") : QStringLiteral("false"));
+                } else if constexpr (std::is_same_v<T, double>) {
+                    parts.push_back(QString::number(v));
+                } else if constexpr (std::is_same_v<T, fdb::Integer>) {
+                    std::ostringstream oss;
+                    oss << v;
+                    parts.push_back(QString::fromStdString(oss.str()));
+                } else if constexpr (std::is_same_v<T, std::string>) {
+                    parts.push_back(QStringLiteral("\"%1\"").arg(QString::fromStdString(v)));
+                } else if constexpr (std::is_same_v<T, fdb::Bytes>) {
+                    QByteArray ba(reinterpret_cast<const char*>(v.data()), static_cast<qsizetype>(v.size()));
+                    parts.push_back(QStringLiteral("b'%1'").arg(QString::fromLatin1(ba.toHex())));
+                }
+            }, elem);
+        }
+        return QStringLiteral("(") + parts.join(QStringLiteral(", ")) + QStringLiteral(")");
+    } catch (...) {
+        return {};
+    }
+}
+
+QString KeyValueModel::formatBytes(const QByteArray& bytes, bool forceHex) const {
+    if (forceHex) {
+        return QString::fromLatin1(bytes.toHex(' '));
+    }
+    if (m_showTuple) {
+        const QString decoded = tryDecodeTuple(bytes);
+        if (!decoded.isEmpty()) {
+            return decoded;
+        }
+    }
+    bool printable = true;
+    for (unsigned char c : bytes) {
+        if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') {
+            printable = false;
+            break;
+        }
+    }
+    if (printable) {
+        return QString::fromUtf8(bytes);
+    }
+    return QStringLiteral("0x") + QString::fromLatin1(bytes.toHex(' '));
+}

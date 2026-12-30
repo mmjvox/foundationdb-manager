@@ -1,0 +1,371 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+ApplicationWindow {
+    id: window
+    width: 1120
+    height: 740
+    visible: true
+    title: "FoundationDB Manager (Qt 6 / C++)"
+    color: "#111318"
+
+    property bool inputHex: false
+    property bool snapshotRead: true
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 10
+
+        // Top Connection Bar
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 56
+            radius: 8
+            color: "#1b1f27"
+            border.color: "#2c3340"
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 8
+
+                Label {
+                    text: "Cluster File:"
+                    color: "#c8d0dc"
+                    font.bold: true
+                }
+
+                TextField {
+                    id: clusterField
+                    Layout.fillWidth: true
+                    text: defaultClusterFile
+                    color: "#eef2f7"
+                    background: Rectangle {
+                        color: "#12151b"
+                        radius: 6
+                        border.color: "#363e4e"
+                    }
+                }
+
+                Button {
+                    text: fdbClient.connected ? "Reconnect" : "Connect"
+                    enabled: !fdbClient.busy
+                    onClicked: fdbClient.connectToCluster(clusterField.text)
+                }
+
+                Button {
+                    text: "Status"
+                    enabled: fdbClient.connected && !fdbClient.busy
+                    onClicked: {
+                        fdbClient.fetchClusterStatus()
+                        statusDialog.open()
+                    }
+                }
+
+                CheckBox {
+                    text: "Read-Only"
+                    checked: fdbClient.readOnly
+                    onToggled: fdbClient.readOnly = checked
+                    palette.windowText: "#d8dee9"
+                }
+
+                CheckBox {
+                    text: "System Keys"
+                    checked: fdbClient.accessSystemKeys
+                    onToggled: fdbClient.accessSystemKeys = checked
+                    palette.windowText: "#d8dee9"
+                }
+            }
+        }
+
+        // Search / Range Bar
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 52
+            radius: 8
+            color: "#1b1f27"
+            border.color: "#2c3340"
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 8
+
+                Label {
+                    text: "Prefix:"
+                    color: "#c8d0dc"
+                }
+
+                TextField {
+                    id: prefixField
+                    Layout.fillWidth: true
+                    placeholderText: inputHex ? "e.g. 02 68 65 6c 6c 6f" : "Leave empty to scan from start"
+                    color: "#eef2f7"
+                    background: Rectangle {
+                        color: "#12151b"
+                        radius: 6
+                        border.color: "#363e4e"
+                    }
+                    onAccepted: if (fdbClient.connected) fdbClient.loadRange(prefixField.text, limitSpin.value, window.inputHex, window.snapshotRead)
+                }
+
+                Label {
+                    text: "Limit:"
+                    color: "#c8d0dc"
+                }
+
+                SpinBox {
+                    id: limitSpin
+                    from: 1
+                    to: 5000
+                    value: 100
+                    editable: true
+                }
+
+                CheckBox {
+                    text: "Hex"
+                    checked: window.inputHex
+                    onToggled: {
+                        window.inputHex = checked
+                        fdbClient.model.showHex = checked
+                    }
+                    palette.windowText: "#d8dee9"
+                }
+
+                CheckBox {
+                    text: "Tuple"
+                    checked: fdbClient.model.showTuple
+                    onToggled: fdbClient.model.showTuple = checked
+                    palette.windowText: "#d8dee9"
+                }
+
+                CheckBox {
+                    text: "Snapshot"
+                    checked: window.snapshotRead
+                    onToggled: window.snapshotRead = checked
+                    palette.windowText: "#d8dee9"
+                }
+
+                Button {
+                    text: "Load Range"
+                    enabled: fdbClient.connected && !fdbClient.busy
+                    onClicked: fdbClient.loadRange(prefixField.text, limitSpin.value, window.inputHex, window.snapshotRead)
+                }
+            }
+        }
+
+        // Main Split Area: Key List + Editor
+        SplitView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            orientation: Qt.Horizontal
+
+            Rectangle {
+                SplitView.preferredWidth: 680
+                SplitView.minimumWidth: 320
+                radius: 8
+                color: "#1b1f27"
+                border.color: "#2c3340"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 6
+
+                    Label {
+                        text: "Keys (" + fdbClient.model.count + (fdbClient.hasMore ? "+" : "") + ")"
+                        color: "#9aa5b5"
+                        font.bold: true
+                    }
+
+                    ListView {
+                        id: kvList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: fdbClient.model
+                        spacing: 4
+
+                        delegate: Rectangle {
+                            width: kvList.width
+                            height: 54
+                            radius: 6
+                            color: kvList.currentIndex === index ? "#2a3548" : "#141820"
+                            border.color: kvList.currentIndex === index ? "#4d7cff" : "#252c38"
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    kvList.currentIndex = index
+                                    keyEditor.text = window.inputHex ? keyHex : keyText
+                                    valueEditor.text = window.inputHex ? valueHex : valueText
+                                }
+                            }
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 2
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: keyText
+                                    color: "#7cc4ff"
+                                    font.family: "monospace"
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: valueText + "  (" + valueSize + " B)"
+                                    color: "#cbd3de"
+                                    font.family: "monospace"
+                                    font.pixelSize: 12
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+
+                        ScrollBar.vertical: ScrollBar {}
+                    }
+                }
+            }
+
+            Rectangle {
+                SplitView.fillWidth: true
+                SplitView.minimumWidth: 280
+                radius: 8
+                color: "#1b1f27"
+                border.color: "#2c3340"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 8
+
+                    Label {
+                        text: "Key / Value Editor"
+                        color: "#9aa5b5"
+                        font.bold: true
+                    }
+
+                    Label { text: "Key:"; color: "#c8d0dc" }
+                    TextField {
+                        id: keyEditor
+                        Layout.fillWidth: true
+                        color: "#eef2f7"
+                        font.family: "monospace"
+                        background: Rectangle {
+                            color: "#12151b"
+                            radius: 6
+                            border.color: "#363e4e"
+                        }
+                    }
+
+                    Label { text: "Value:"; color: "#c8d0dc" }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        TextArea {
+                            id: valueEditor
+                            color: "#eef2f7"
+                            font.family: "monospace"
+                            wrapMode: TextArea.WrapAnywhere
+                            background: Rectangle {
+                                color: "#12151b"
+                                radius: 6
+                                border.color: "#363e4e"
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Button {
+                            text: "Save (Set)"
+                            enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly && keyEditor.text.length > 0
+                            onClicked: fdbClient.setValue(keyEditor.text, valueEditor.text, window.inputHex)
+                        }
+
+                        Button {
+                            text: "Delete"
+                            enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly && keyEditor.text.length > 0
+                            onClicked: fdbClient.deleteKey(keyEditor.text, window.inputHex)
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+                }
+            }
+        }
+
+        // Status Bar
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 30
+            radius: 6
+            color: "#1b1f27"
+            border.color: "#2c3340"
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 10
+
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 5
+                    color: fdbClient.connected ? "#38c172" : "#e3342f"
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: fdbClient.statusMessage
+                    color: "#c8d0dc"
+                    elide: Text.ElideRight
+                }
+
+                BusyIndicator {
+                    running: fdbClient.busy
+                    visible: fdbClient.busy
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: statusDialog
+        title: "Cluster Status JSON"
+        width: 760
+        height: 520
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Close
+
+        contentItem: ScrollView {
+            clip: true
+            TextArea {
+                readOnly: true
+                text: fdbClient.clusterStatusJson.length > 0
+                      ? fdbClient.clusterStatusJson
+                      : "Loading cluster status..."
+                font.family: "monospace"
+                color: "#eef2f7"
+                wrapMode: TextArea.WrapAnywhere
+                background: Rectangle {
+                    color: "#12151b"
+                }
+            }
+        }
+    }
+}
