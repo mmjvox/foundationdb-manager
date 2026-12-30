@@ -44,18 +44,29 @@ target_include_directories(fdb-manager PRIVATE
     "${FDB_TUPLE_DIR}/include"
 )
 
-target_link_libraries(fdb-manager PRIVATE
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Quick
-    Qt6::QuickControls2
-    "${FDB_DIR}/libfdb_c.so"
-)
-
-set_target_properties(fdb-manager PROPERTIES
-    BUILD_RPATH "${FDB_DIR}"
-    INSTALL_RPATH "${FDB_DIR}"
-)
+option(FDB_MANAGER_USE_CONAN_FDB "Link against FoundationDBClient Conan package if available" OFF)
+if(FDB_MANAGER_USE_CONAN_FDB)
+    find_package(FoundationDBClient REQUIRED)
+    target_link_libraries(fdb-manager PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Quick
+        Qt6::QuickControls2
+        FoundationDB::fdb_c
+    )
+else()
+    target_link_libraries(fdb-manager PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Quick
+        Qt6::QuickControls2
+        "${FDB_DIR}/libfdb_c.so"
+    )
+    set_target_properties(fdb-manager PROPERTIES
+        BUILD_RPATH "${FDB_DIR}"
+        INSTALL_RPATH "${FDB_DIR}"
+    )
+endif()
 
 option(FDB_MANAGER_BUILD_TESTS "Build unit tests for FdbTuple and KeyValueModel" ON)
 if(FDB_MANAGER_BUILD_TESTS)
