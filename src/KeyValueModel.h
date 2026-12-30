@@ -40,6 +40,9 @@ public:
     void setEntries(QVector<KeyValueEntry> entries);
     void clear();
 
+    QByteArray firstKey() const { return m_entries.isEmpty() ? QByteArray{} : m_entries.first().key; }
+    QByteArray lastKey() const { return m_entries.isEmpty() ? QByteArray{} : m_entries.last().key; }
+
 signals:
     void countChanged();
     void showHexChanged();

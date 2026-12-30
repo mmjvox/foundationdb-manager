@@ -96,7 +96,12 @@ void fdb_transaction_clear_range(FDBTransaction* tr,
 FDBFuture* fdb_transaction_commit(FDBTransaction* tr);
 FDBFuture* fdb_transaction_on_error(FDBTransaction* tr, fdb_error_t error);
 
+typedef void (*FDBCallback)(FDBFuture* future, void* callback_parameter);
+
 fdb_error_t fdb_future_block_until_ready(FDBFuture* f);
+fdb_error_t fdb_future_set_callback(FDBFuture* f,
+                                    FDBCallback callback,
+                                    void* callback_parameter);
 fdb_error_t fdb_future_get_error(FDBFuture* f);
 fdb_error_t fdb_future_get_value(FDBFuture* f,
                                  fdb_bool_t* out_present,

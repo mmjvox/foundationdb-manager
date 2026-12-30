@@ -231,6 +231,30 @@ ApplicationWindow {
 
                         ScrollBar.vertical: ScrollBar {}
                     }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Button {
+                            text: "◀ Prev"
+                            enabled: fdbClient.connected && !fdbClient.busy && fdbClient.canGoPrev
+                            onClicked: fdbClient.loadPrevPage()
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: "Page " + fdbClient.pageNumber
+                            color: "#c8d0dc"
+                        }
+
+                        Button {
+                            text: "Next ▶"
+                            enabled: fdbClient.connected && !fdbClient.busy && fdbClient.hasMore
+                            onClicked: fdbClient.loadNextPage()
+                        }
+                    }
                 }
             }
 
@@ -345,25 +369,101 @@ ApplicationWindow {
 
     Dialog {
         id: statusDialog
-        title: "Cluster Status JSON"
-        width: 760
-        height: 520
+        title: "Cluster Status Dashboard"
+        width: 820
+        height: 580
         modal: true
         anchors.centerIn: parent
         standardButtons: Dialog.Close
 
-        contentItem: ScrollView {
-            clip: true
-            TextArea {
-                readOnly: true
-                text: fdbClient.clusterStatusJson.length > 0
-                      ? fdbClient.clusterStatusJson
-                      : "Loading cluster status..."
-                font.family: "monospace"
-                color: "#eef2f7"
-                wrapMode: TextArea.WrapAnywhere
-                background: Rectangle {
-                    color: "#12151b"
+        property bool showRawJson: false
+
+        contentItem: ColumnLayout {
+            spacing: 10
+
+            // Summary Cards Grid
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 4
+                rowSpacing: 8
+                columnSpacing: 8
+                visible: !!fdbClient.clusterSummary.valid
+
+                Repeater {
+                    model: [
+                        { label: "Health", value: (fdbClient.clusterSummary.healthy ? "Healthy" : (fdbClient.clusterSummary.available ? "Available (Issues)" : "Unavailable")) },
+                        { label: "Processes / Machines", value: fdbClient.clusterSummary.processes + " / " + fdbClient.clusterSummary.machines },
+                        { label: "Coordinators", value: String(fdbClient.clusterSummary.coordinators) },
+                        { label: "Config", value: fdbClient.clusterSummary.redundancyMode + " / " + fdbClient.clusterSummary.storageEngine },
+                        { label: "KV Size", value: Number(fdbClient.clusterSummary.kvMB || 0).toFixed(2) + " MB" },
+                        { label: "Disk Used", value: Number(fdbClient.clusterSummary.diskMB || 0).toFixed(1) + " MB" },
+                        { label: "Reads / Writes (Hz)", value: Number(fdbClient.clusterSummary.readHz || 0).toFixed(1) + " / " + Number(fdbClient.clusterSummary.writeHz || 0).toFixed(1) },
+                        { label: "Tx Start / Commit (Hz)", value: Number(fdbClient.clusterSummary.txStartedHz || 0).toFixed(1) + " / " + Number(fdbClient.clusterSummary.txCommittedHz || 0).toFixed(1) }
+                    ]
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 60
+                        radius: 6
+                        color: "#1b1f27"
+                        border.color: "#2c3340"
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 2
+
+                            Label {
+                                text: modelData.label
+                                color: "#9aa5b5"
+                                font.pixelSize: 11
+                            }
+                            Label {
+                                text: modelData.value
+                                color: "#eef2f7"
+                                font.bold: true
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                CheckBox {
+                    text: "Show Raw JSON"
+                    checked: statusDialog.showRawJson
+                    onToggled: statusDialog.showRawJson = checked
+                    palette.windowText: "#d8dee9"
+                }
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: "Refresh"
+                    onClicked: fdbClient.fetchClusterStatus()
+                }
+            }
+
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                visible: statusDialog.showRawJson || !fdbClient.clusterSummary.valid
+
+                TextArea {
+                    readOnly: true
+                    text: fdbClient.clusterStatusJson.length > 0
+                          ? fdbClient.clusterStatusJson
+                          : "Loading cluster status..."
+                    font.family: "monospace"
+                    color: "#eef2f7"
+                    wrapMode: TextArea.WrapAnywhere
+                    background: Rectangle {
+                        color: "#12151b"
+                    }
                 }
             }
         }
