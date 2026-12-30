@@ -224,6 +224,25 @@ ApplicationWindow {
                         font.bold: true
                     }
 
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        visible: fdbClient.model.detectedPrefixes.length > 0
+
+                        Repeater {
+                            model: fdbClient.model.detectedPrefixes
+                            Button {
+                                text: modelData
+                                font.pixelSize: 11
+                                implicitHeight: 24
+                                onClicked: {
+                                    prefixField.text = modelData
+                                    fdbClient.loadRange(modelData, limitSpin.value, window.inputHex, window.snapshotRead)
+                                }
+                            }
+                        }
+                    }
+
                     ListView {
                         id: kvList
                         Layout.fillWidth: true

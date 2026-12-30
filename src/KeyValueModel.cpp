@@ -1,6 +1,7 @@
 #include "KeyValueModel.h"
 #include "fdb/FdbTuple.h"
 
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <span>
@@ -80,6 +81,38 @@ void KeyValueModel::clear() {
     m_entries.clear();
     endResetModel();
     emit countChanged();
+}
+
+QStringList KeyValueModel::detectedPrefixes() const {
+    QSet<QString> seen;
+    for (const auto& entry : m_entries) {
+        const QString formatted = formatBytes(entry.key, false);
+        QString prefix;
+        if (formatted.startsWith('(')) {
+            const int comma = formatted.indexOf(',');
+            const int close = formatted.indexOf(')');
+            const int end = (comma > 1) ? comma : close;
+            if (end > 1) {
+                prefix = formatted.left(end) + QLatin1Char(')');
+            }
+        } else {
+            const int slash = formatted.indexOf('/');
+            const int colon = formatted.indexOf(':');
+            int cut = -1;
+            if (slash > 0 && colon > 0) cut = qMin(slash, colon);
+            else cut = qMax(slash, colon);
+            if (cut > 0) {
+                prefix = formatted.left(cut + 1);
+            }
+        }
+        if (!prefix.isEmpty() && prefix.size() <= 40) {
+            seen.insert(prefix);
+            if (seen.size() >= 12) break;
+        }
+    }
+    QStringList out = seen.values();
+    out.sort(Qt::CaseInsensitive);
+    return out;
 }
 
 QString KeyValueModel::tryDecodeTuple(const QByteArray& bytes) const {

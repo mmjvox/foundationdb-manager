@@ -14,6 +14,7 @@ class KeyValueModel : public QAbstractListModel {
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(bool showHex READ showHex WRITE setShowHex NOTIFY showHexChanged)
     Q_PROPERTY(bool showTuple READ showTuple WRITE setShowTuple NOTIFY showTupleChanged)
+    Q_PROPERTY(QStringList detectedPrefixes READ detectedPrefixes NOTIFY countChanged)
 
 public:
     enum Roles {
@@ -43,6 +44,7 @@ public:
     QByteArray firstKey() const { return m_entries.isEmpty() ? QByteArray{} : m_entries.first().key; }
     QByteArray lastKey() const { return m_entries.isEmpty() ? QByteArray{} : m_entries.last().key; }
     const QVector<KeyValueEntry>& entries() const { return m_entries; }
+    QStringList detectedPrefixes() const;
 
 signals:
     void countChanged();
