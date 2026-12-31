@@ -58,7 +58,8 @@ class FdbManagerConan(ConanFile):
         tc.variables["FDB_MANAGER_BUILD_TESTS"] = self.options.build_tests
         tc.variables["FDB_MANAGER_USE_CONAN_FDB"] = self.options.use_conan_fdb
         if self.options.qt_prefix:
-            tc.variables["CMAKE_PREFIX_PATH"] = str(self.options.qt_prefix)
+            tc.cache_variables["CMAKE_PREFIX_PATH"] = str(self.options.qt_prefix)
+            tc.variables["Qt6_DIR"] = os.path.join(str(self.options.qt_prefix), "lib", "cmake", "Qt6")
         tc.generate()
 
     def build(self):

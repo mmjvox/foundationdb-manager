@@ -55,8 +55,8 @@ if(FDB_MANAGER_USE_CONAN_FDB)
         FoundationDB::fdb_c
     )
     set_target_properties(fdb-manager PROPERTIES
-        BUILD_RPATH "$ORIGIN/fdblib"
-        INSTALL_RPATH "$ORIGIN/fdblib"
+        BUILD_RPATH "$ORIGIN/../lib:$ORIGIN/fdblib"
+        INSTALL_RPATH "$ORIGIN/../lib:$ORIGIN/fdblib"
     )
 else()
     find_library(FDB_C_LIBRARY NAMES fdb_c
@@ -71,8 +71,8 @@ else()
         "${FDB_C_LIBRARY}"
     )
     set_target_properties(fdb-manager PROPERTIES
-        BUILD_RPATH "$ORIGIN/fdblib"
-        INSTALL_RPATH "$ORIGIN/fdblib"
+        BUILD_RPATH "$ORIGIN/../lib:$ORIGIN/fdblib"
+        INSTALL_RPATH "$ORIGIN/../lib:$ORIGIN/fdblib"
     )
 endif()
 
@@ -93,4 +93,23 @@ if(FDB_MANAGER_BUILD_TESTS)
         Qt6::Core
     )
     add_test(NAME fdb_manager_tests COMMAND fdb_manager_tests)
+endif()
+
+
+if(WIN32 OR (UNIX AND NOT ANDROID AND NOT IOS))
+include(GNUInstallDirs)
+install(TARGETS fdb-manager
+    BUNDLE DESTINATION .
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+
+qt_generate_deploy_qml_app_script(
+    TARGET fdb-manager
+    OUTPUT_SCRIPT deploy_script
+    NO_TRANSLATIONS
+)
+install(SCRIPT ${deploy_script})
+else()
+    message(STATUS "Skipping installation for unsupported platform: ${CMAKE_SYSTEM_NAME}")
 endif()
