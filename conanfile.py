@@ -21,7 +21,7 @@ class FdbManagerConan(ConanFile):
         "build_tests": True,
         "qt_prefix": None,
         "use_conan_fdb": True,
-        "use_rocksdb": False,
+        "use_rocksdb": True,
     }
 
     exports_sources = (
