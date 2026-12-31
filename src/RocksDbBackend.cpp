@@ -1,6 +1,7 @@
 #include "RocksDbBackend.h"
 
 #include <QMetaObject>
+#include <QVariantMap>
 #include <rocksdb/db.h>
 #include <rocksdb/iterator.h>
 #include <rocksdb/options.h>
@@ -78,6 +79,34 @@ void RocksDbBackend::connectToCluster(const QString& dbPath) {
     emit connectedChanged();
     setStatus(QStringLiteral("Connected (RocksDB): %1").arg(trimmed));
     setBusy(false);
+    fetchStats();
+}
+
+void RocksDbBackend::fetchStats() {
+    if (!m_db) return;
+
+    auto getProp = [this](const char* name) -> QString {
+        std::string val;
+        if (m_db->GetProperty(name, &val)) {
+            return QString::fromStdString(val);
+        }
+        return QStringLiteral("-");
+    };
+
+    QVariantMap summary;
+    summary.insert(QStringLiteral("valid"), true);
+    summary.insert(QStringLiteral("estKeys"), getProp("rocksdb.estimate-num-keys"));
+    summary.insert(QStringLiteral("liveDataBytes"), getProp("rocksdb.estimate-live-data-size"));
+    summary.insert(QStringLiteral("totalSstBytes"), getProp("rocksdb.total-sst-files-size"));
+    summary.insert(QStringLiteral("liveSstBytes"), getProp("rocksdb.live-sst-files-size"));
+    summary.insert(QStringLiteral("memTableBytes"), getProp("rocksdb.cur-size-all-mem-tables"));
+    summary.insert(QStringLiteral("immMemTables"), getProp("rocksdb.num-immutable-mem-table"));
+    summary.insert(QStringLiteral("compactions"), getProp("rocksdb.num-running-compactions"));
+    summary.insert(QStringLiteral("flushes"), getProp("rocksdb.num-running-flushes"));
+
+    m_statsSummary = summary;
+    m_statsText = getProp("rocksdb.stats");
+    emit statsChanged();
 }
 
 void RocksDbBackend::loadRange(const QString& prefix, int limit, bool isHex, bool snapshot) {

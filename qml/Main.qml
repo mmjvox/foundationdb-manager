@@ -423,8 +423,12 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     window.currentTab = modelData.idx
-                                    if (modelData.idx === 1 && fdbClient.connected) {
-                                        fdbClient.fetchClusterStatus()
+                                    if (modelData.idx === 1 && window.activeClient.connected) {
+                                        if (window.useRocksDb && hasRocksDb) {
+                                            rocksDbClient.fetchStats()
+                                        } else {
+                                            fdbClient.fetchClusterStatus()
+                                        }
                                     }
                                 }
                             }
@@ -1275,13 +1279,15 @@ ApplicationWindow {
                             ColumnLayout {
                                 spacing: 2
                                 Label {
-                                    text: "Cluster Telemetry & Status"
+                                    text: window.useRocksDb ? "RocksDB Storage Telemetry" : "Cluster Telemetry & Status"
                                     color: "#f1f5f9"
                                     font.pixelSize: 15
                                     font.weight: Font.Bold
                                 }
                                 Label {
-                                    text: "Live diagnostics parsed from \\xff\\xff/status/json"
+                                    text: window.useRocksDb
+                                          ? "Embedded stats from rocksdb::DB::GetProperty()"
+                                          : "Live diagnostics parsed from \\xff\\xff/status/json"
                                     color: "#64748b"
                                     font.pixelSize: 11
                                 }
@@ -1309,8 +1315,14 @@ ApplicationWindow {
                             AppButton {
                                 text: "Refresh Status"
                                 variant: "primary"
-                                enabled: fdbClient.connected
-                                onClicked: fdbClient.fetchClusterStatus()
+                                enabled: window.activeClient.connected
+                                onClicked: {
+                                    if (window.useRocksDb && hasRocksDb) {
+                                        rocksDbClient.fetchStats()
+                                    } else {
+                                        fdbClient.fetchClusterStatus()
+                                    }
+                                }
                             }
                         }
                     }
@@ -1496,9 +1508,11 @@ ApplicationWindow {
 
                                     TextArea {
                                         readOnly: true
-                                        text: fdbClient.clusterStatusJson.length > 0
-                                              ? fdbClient.clusterStatusJson
-                                              : (fdbClient.connected ? "Click Refresh Status to query \\xff\\xff/status/json..." : "Connect to a cluster to view status telemetry.")
+                                        text: (window.useRocksDb && hasRocksDb)
+                                              ? (rocksDbClient.statsText.length > 0 ? rocksDbClient.statsText : "Click Refresh Status to inspect RocksDB stats...")
+                                              : (fdbClient.clusterStatusJson.length > 0
+                                                 ? fdbClient.clusterStatusJson
+                                                 : (fdbClient.connected ? "Click Refresh Status to query \\xff\\xff/status/json..." : "Connect to a cluster to view status telemetry."))
                                         font.family: "monospace"
                                         font.pixelSize: 12
                                         color: "#cbd5e1"
