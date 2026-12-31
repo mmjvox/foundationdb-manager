@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(fdb-manager VERSION 0.1 LANGUAGES CXX)
+project(fdb-manager VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -58,6 +58,10 @@ target_include_directories(fdb-manager PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${FDB_DIR}"
     "${FDB_TUPLE_DIR}/include"
+)
+
+target_compile_definitions(fdb-manager PRIVATE
+    APP_VERSION="${PROJECT_VERSION}"
 )
 
 option(FDB_MANAGER_USE_CONAN_FDB "Link against FoundationDBClient Conan package if available" OFF)

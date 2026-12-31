@@ -15,6 +15,7 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("fdbmanager"));
     app.setApplicationName(QStringLiteral("FDB Manager"));
+    app.setApplicationVersion(QStringLiteral(APP_VERSION));
 
     FdbClient client;
 #ifdef FDB_MANAGER_HAS_ROCKSDB
@@ -22,6 +23,7 @@ int main(int argc, char* argv[]) {
 #endif
 
     QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("appVersion"), app.applicationVersion());
     engine.rootContext()->setContextProperty(QStringLiteral("fdbClient"), &client);
 #ifdef FDB_MANAGER_HAS_ROCKSDB
     engine.rootContext()->setContextProperty(QStringLiteral("rocksDbClient"), &rocksDbClient);

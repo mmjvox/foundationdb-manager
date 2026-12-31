@@ -9,7 +9,7 @@ ApplicationWindow {
     minimumWidth: 980
     minimumHeight: 640
     visible: true
-    title: "FoundationDB Studio — Qt 6 / C++20"
+    title: "FoundationDB Studio v" + appVersion
     color: "#0d1117"
 
     property int currentTab: 0 // 0: Explorer, 1: Cluster, 2: Batch, 3: Audit, 4: Settings
@@ -2119,7 +2119,7 @@ ApplicationWindow {
                 }
 
                 Label {
-                    text: "Timeout: " + fdbClient.timeoutMs + "ms  ·  Retries: " + fdbClient.retryLimit + "  ·  FDB C API 740"
+                    text: "v" + appVersion + "  ·  Timeout: " + fdbClient.timeoutMs + "ms  ·  Retries: " + fdbClient.retryLimit + "  ·  FDB C API 740"
                     color: "#64748b"
                     font.pixelSize: 11
                     font.family: "monospace"
