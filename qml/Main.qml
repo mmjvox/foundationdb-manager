@@ -150,13 +150,90 @@ ApplicationWindow {
 
                 Rectangle { width: 1; height: 24; color: "#222b3a"; Layout.leftMargin: 4; Layout.rightMargin: 4 }
 
-                // Backend Selector (visible when built with RocksDB support)
+                // Backend Selector (compact badge without dropdown arrow)
                 AppComboBox {
                     id: backendCombo
                     visible: hasRocksDb
-                    implicitWidth: 118
-                    model: ["FoundationDB", "RocksDB"]
+                    implicitWidth: 82
+                    indicator: Item { width: 0; height: 0 }
+                    model: ["FDB", "RocksDB"]
                     onCurrentTextChanged: window.useRocksDb = (currentText === "RocksDB")
+
+                    popup.width: 112
+
+                    delegate: ItemDelegate {
+                        width: ListView.view ? ListView.view.width : 104
+                        height: 30
+                        leftPadding: 8
+                        rightPadding: 8
+                        topPadding: 0
+                        bottomPadding: 0
+                        highlighted: backendCombo.highlightedIndex === index
+
+                        contentItem: RowLayout {
+                            spacing: 7
+                            Rectangle {
+                                Layout.alignment: Qt.AlignVCenter
+                                width: 18
+                                height: 18
+                                radius: 4
+                                color: modelData === "FDB" ? "#2563eb" : "#d97706"
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: modelData === "FDB" ? "F" : "R"
+                                    color: "#ffffff"
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+                            }
+                            Label {
+                                Layout.alignment: Qt.AlignVCenter
+                                text: modelData
+                                color: highlighted ? "#ffffff" : "#e2e8f0"
+                                font.pixelSize: 11
+                                font.bold: true
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        background: Rectangle {
+                            color: highlighted ? "#1e293b" : "transparent"
+                            radius: 4
+                        }
+                    }
+
+                    contentItem: RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 7
+                        anchors.rightMargin: 7
+                        spacing: 5
+                        Rectangle {
+                            Layout.alignment: Qt.AlignVCenter
+                            width: 18
+                            height: 18
+                            radius: 4
+                            color: backendCombo.currentText === "FDB" ? "#2563eb" : "#d97706"
+                            Label {
+                                anchors.centerIn: parent
+                                text: backendCombo.currentText === "FDB" ? "F" : "R"
+                                color: "#ffffff"
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            text: backendCombo.displayText
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: "#f1f5f9"
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                    }
                 }
 
                 // Connection Status Badge
