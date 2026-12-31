@@ -15,11 +15,13 @@ class FdbManagerConan(ConanFile):
         "build_tests": [True, False],
         "qt_prefix": ["ANY", None],
         "use_conan_fdb": [True, False],
+        "use_rocksdb": [True, False],
     }
     default_options = {
         "build_tests": True,
         "qt_prefix": None,
         "use_conan_fdb": True,
+        "use_rocksdb": False,
     }
 
     exports_sources = (
@@ -39,6 +41,8 @@ class FdbManagerConan(ConanFile):
         if self.options.use_conan_fdb:
             self.requires("foundationdb-client/7.4.8")
         # Otherwise falls back to third_party/fdb/libfdb_c.so
+        if self.options.use_rocksdb:
+            self.requires("rocksdb/9.7.3")
 
     def configure(self):
         if not self.options.qt_prefix:
@@ -57,6 +61,7 @@ class FdbManagerConan(ConanFile):
         tc.generator = "Ninja"
         tc.variables["FDB_MANAGER_BUILD_TESTS"] = self.options.build_tests
         tc.variables["FDB_MANAGER_USE_CONAN_FDB"] = self.options.use_conan_fdb
+        tc.variables["FDB_MANAGER_USE_ROCKSDB"] = self.options.use_rocksdb
         if self.options.qt_prefix:
             tc.cache_variables["CMAKE_PREFIX_PATH"] = str(self.options.qt_prefix)
             tc.variables["Qt6_DIR"] = os.path.join(str(self.options.qt_prefix), "lib", "cmake", "Qt6")
