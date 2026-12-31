@@ -18,3 +18,4 @@ build/
 *.autosave
 third_party/fdb/libfdb_c.so
 fdb.cluster
+sample-rocksdb/

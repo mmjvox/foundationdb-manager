@@ -5,6 +5,9 @@
 #include <QQuickStyle>
 
 #include "FdbClient.h"
+#ifdef FDB_MANAGER_HAS_ROCKSDB
+#include "RocksDbBackend.h"
+#endif
 
 int main(int argc, char* argv[]) {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
@@ -14,12 +17,19 @@ int main(int argc, char* argv[]) {
     app.setApplicationName(QStringLiteral("FDB Manager"));
 
     FdbClient client;
+#ifdef FDB_MANAGER_HAS_ROCKSDB
+    RocksDbBackend rocksDbClient;
+#endif
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("fdbClient"), &client);
-    engine.rootContext()->setContextProperty(
-        QStringLiteral("defaultClusterFile"),
-        QString());
+#ifdef FDB_MANAGER_HAS_ROCKSDB
+    engine.rootContext()->setContextProperty(QStringLiteral("rocksDbClient"), &rocksDbClient);
+    engine.rootContext()->setContextProperty(QStringLiteral("hasRocksDb"), true);
+#else
+    engine.rootContext()->setContextProperty(QStringLiteral("hasRocksDb"), false);
+#endif
+    engine.rootContext()->setContextProperty(QStringLiteral("defaultClusterFile"), QString());
 
     QObject::connect(
         &engine,

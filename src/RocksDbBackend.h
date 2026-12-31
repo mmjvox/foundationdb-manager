@@ -39,5 +39,9 @@ private:
     bool m_connected = false;
     bool m_busy = false;
     bool m_readOnly = true;
+    bool m_hasLoadedOnce = false;
+    QString m_lastPrefix;
+    int m_lastLimit = 100;
+    bool m_lastIsHex = false;
     QString m_statusMessage = QStringLiteral("Disconnected");
 };

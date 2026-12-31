@@ -59,12 +59,12 @@ void RocksDbBackend::connectToCluster(const QString& dbPath) {
     rocksdb::Options opts;
     opts.create_if_missing = !m_readOnly;
 
-    rocksdb::DB* rawDb = nullptr;
+    std::unique_ptr<rocksdb::DB> openedDb;
     rocksdb::Status st = m_readOnly
-        ? rocksdb::DB::OpenForReadOnly(opts, trimmed.toStdString(), &rawDb)
-        : rocksdb::DB::Open(opts, trimmed.toStdString(), &rawDb);
+        ? rocksdb::DB::OpenForReadOnly(opts, trimmed.toStdString(), &openedDb)
+        : rocksdb::DB::Open(opts, trimmed.toStdString(), &openedDb);
 
-    if (!st.ok() || !rawDb) {
+    if (!st.ok() || !openedDb) {
         m_db.reset();
         m_connected = false;
         emit connectedChanged();
@@ -73,7 +73,7 @@ void RocksDbBackend::connectToCluster(const QString& dbPath) {
         return;
     }
 
-    m_db.reset(rawDb);
+    m_db = std::move(openedDb);
     m_connected = true;
     emit connectedChanged();
     setStatus(QStringLiteral("Connected (RocksDB): %1").arg(trimmed));
@@ -92,6 +92,10 @@ void RocksDbBackend::loadRange(const QString& prefix, int limit, bool isHex, boo
     }
 
     const int safeLimit = qBound(1, limit, 5000);
+    m_hasLoadedOnce = true;
+    m_lastPrefix = prefix;
+    m_lastLimit = safeLimit;
+    m_lastIsHex = isHex;
     setBusy(true);
     setStatus(QStringLiteral("Scanning RocksDB..."));
 
@@ -152,6 +156,9 @@ void RocksDbBackend::setValue(const QString& key, const QString& value, bool isH
         setStatus(QStringLiteral("RocksDB write error: %1").arg(QString::fromStdString(st.ToString())));
     } else {
         setStatus(QStringLiteral("Key saved to RocksDB"));
+        if (m_hasLoadedOnce) {
+            loadRange(m_lastPrefix, m_lastLimit, m_lastIsHex, true);
+        }
     }
 }
 
@@ -176,6 +183,9 @@ void RocksDbBackend::deleteKey(const QString& key, bool isHex) {
         setStatus(QStringLiteral("RocksDB delete error: %1").arg(QString::fromStdString(st.ToString())));
     } else {
         setStatus(QStringLiteral("Key deleted from RocksDB"));
+        if (m_hasLoadedOnce) {
+            loadRange(m_lastPrefix, m_lastLimit, m_lastIsHex, true);
+        }
     }
 }
 

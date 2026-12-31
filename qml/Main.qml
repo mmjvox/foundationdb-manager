@@ -19,6 +19,8 @@ ApplicationWindow {
     property bool syncingSelection: false
     property string selectedKeyHex: ""
     property string selectedValueHex: ""
+    property bool useRocksDb: false
+    readonly property var activeClient: (useRocksDb && hasRocksDb) ? rocksDbClient : fdbClient
 
     Component.onCompleted: {
         if (fdbClient.autoConnect && clusterField.text.trim().length > 0) {
@@ -27,8 +29,8 @@ ApplicationWindow {
     }
 
     function syncEditorFromRow(row) {
-        if (row < 0 || row >= fdbClient.model.count) return
-        var item = fdbClient.model.getRow(row)
+        if (row < 0 || row >= window.activeClient.model.count) return
+        var item = window.activeClient.model.getRow(row)
         if (!item || item.keyText === undefined) return
         syncingSelection = true
         keyEditor.text = window.inputHex ? item.keyHex : item.keyText
@@ -39,8 +41,8 @@ ApplicationWindow {
     }
 
     function triggerLoadRange() {
-        if (fdbClient.connected && !fdbClient.busy) {
-            fdbClient.loadRange(prefixField.text, limitSpin.value, window.inputHex, window.snapshotRead)
+        if (window.activeClient.connected && !window.activeClient.busy) {
+            window.activeClient.loadRange(prefixField.text, limitSpin.value, window.inputHex, window.snapshotRead)
         }
     }
 
@@ -148,10 +150,19 @@ ApplicationWindow {
 
                 Rectangle { width: 1; height: 24; color: "#222b3a"; Layout.leftMargin: 4; Layout.rightMargin: 4 }
 
+                // Backend Selector (visible when built with RocksDB support)
+                AppComboBox {
+                    id: backendCombo
+                    visible: hasRocksDb
+                    implicitWidth: 118
+                    model: ["FoundationDB", "RocksDB"]
+                    onCurrentTextChanged: window.useRocksDb = (currentText === "RocksDB")
+                }
+
                 // Connection Status Badge
                 StatusBadge {
-                    text: fdbClient.connected ? "CONNECTED" : "DISCONNECTED"
-                    tone: fdbClient.connected ? "green" : "red"
+                    text: window.activeClient.connected ? "CONNECTED" : "DISCONNECTED"
+                    tone: window.activeClient.connected ? "green" : "red"
                 }
 
                 // Cluster File Input
@@ -162,16 +173,16 @@ ApplicationWindow {
                     text: fdbClient.lastClusterFile.length > 0 ? fdbClient.lastClusterFile : defaultClusterFile
                     monospace: true
                     clearable: true
-                    placeholderText: "/path/to/fdb.cluster or desc:id@host:port"
-                    onAccepted: if (!fdbClient.busy) fdbClient.connectToCluster(clusterField.text)
+                    placeholderText: window.useRocksDb ? "/path/to/rocksdb_dir" : "/path/to/fdb.cluster or desc:id@host:port"
+                    onAccepted: if (!window.activeClient.busy) window.activeClient.connectToCluster(clusterField.text)
                 }
 
                 AppButton {
-                    text: fdbClient.connected ? "Reconnect" : "Connect"
-                    variant: fdbClient.connected ? "secondary" : "primary"
-                    enabled: !fdbClient.busy && clusterField.text.trim().length > 0
-                    tooltipText: "Connect to FoundationDB cluster file"
-                    onClicked: fdbClient.connectToCluster(clusterField.text)
+                    text: window.activeClient.connected ? "Reconnect" : "Connect"
+                    variant: window.activeClient.connected ? "secondary" : "primary"
+                    enabled: !window.activeClient.busy && clusterField.text.trim().length > 0
+                    tooltipText: window.useRocksDb ? "Open RocksDB directory" : "Connect to FoundationDB cluster file or connection string"
+                    onClicked: window.activeClient.connectToCluster(clusterField.text)
                 }
 
                 Item { Layout.fillWidth: true }
@@ -179,10 +190,10 @@ ApplicationWindow {
                 // Safety & Data Toggles
                 AppToggle {
                     text: "Read-Only"
-                    checked: fdbClient.readOnly
+                    checked: window.activeClient.readOnly
                     accentColor: "#f59e0b"
                     tooltipText: "Safety lock: prevents writes, deletes, atomic mutations, and range clears"
-                    onToggled: fdbClient.readOnly = checked
+                    onToggled: window.activeClient.readOnly = checked
                 }
 
                 AppToggle {
@@ -475,7 +486,7 @@ ApplicationWindow {
                                 AppButton {
                                     text: "Load Range"
                                     variant: "primary"
-                                    enabled: fdbClient.connected && !fdbClient.busy
+                                    enabled: window.activeClient.connected && !window.activeClient.busy
                                     tooltipText: "Scan range from cluster (Ctrl+R)"
                                     onClicked: window.triggerLoadRange()
                                 }
@@ -483,8 +494,8 @@ ApplicationWindow {
                                 AppButton {
                                     text: "Clear Range"
                                     variant: "danger"
-                                    enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly
-                                    tooltipText: fdbClient.readOnly ? "Disable Read-Only to clear range" : "Delete all keys matching current prefix"
+                                    enabled: window.activeClient.connected && !window.activeClient.busy && !window.activeClient.readOnly
+                                    tooltipText: window.activeClient.readOnly ? "Disable Read-Only to clear range" : "Delete all keys matching current prefix"
                                     onClicked: clearRangeDialog.open()
                                 }
                             }
@@ -572,9 +583,9 @@ ApplicationWindow {
                                     spacing: 8
 
                                     Label {
-                                        text: fdbClient.model.filterText.length > 0
-                                              ? ("Keys (" + fdbClient.model.count + " / " + fdbClient.model.totalCount + ")")
-                                              : ("Keys (" + fdbClient.model.totalCount + (fdbClient.hasMore ? "+" : "") + ")")
+                                        text: window.activeClient.model.filterText.length > 0
+                                              ? ("Keys (" + window.activeClient.model.count + " / " + window.activeClient.model.totalCount + ")")
+                                              : ("Keys (" + window.activeClient.model.totalCount + (window.activeClient.hasMore ? "+" : "") + ")")
                                         color: "#f1f5f9"
                                         font.pixelSize: 13
                                         font.weight: Font.DemiBold
@@ -586,8 +597,8 @@ ApplicationWindow {
                                         implicitHeight: 28
                                         clearable: true
                                         placeholderText: "Filter loaded keys or values... (Ctrl+F)"
-                                        text: fdbClient.model.filterText
-                                        onTextEdited: fdbClient.model.filterText = text
+                                        text: window.activeClient.model.filterText
+                                        onTextEdited: window.activeClient.model.filterText = text
                                     }
 
                                     AppButton {
@@ -616,7 +627,7 @@ ApplicationWindow {
                                         focus: true
                                         keyNavigationEnabled: true
                                         currentIndex: -1
-                                        model: fdbClient.model
+                                        model: window.activeClient.model
                                         spacing: 5
 
                                         onCurrentIndexChanged: {
@@ -721,14 +732,14 @@ ApplicationWindow {
                                         anchors.centerIn: parent
                                         width: Math.min(parent.width - 40, 320)
                                         spacing: 10
-                                        visible: fdbClient.model.count === 0
+                                        visible: window.activeClient.model.count === 0
 
                                         Label {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignHCenter
-                                            text: !fdbClient.connected
+                                            text: !window.activeClient.connected
                                                   ? "Not Connected"
-                                                  : (fdbClient.model.filterText.length > 0
+                                                  : (window.activeClient.model.filterText.length > 0
                                                      ? "No Matching Keys"
                                                      : "No Keys Loaded")
                                             color: "#e2e8f0"
@@ -740,10 +751,10 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignHCenter
                                             wrapMode: Text.WordWrap
-                                            text: !fdbClient.connected
-                                                  ? "Click Connect in the top bar to open your FoundationDB cluster."
-                                                  : (fdbClient.model.filterText.length > 0
-                                                     ? "No keys in the current page match \"" + fdbClient.model.filterText + "\"."
+                                            text: !window.activeClient.connected
+                                                  ? "Click Connect in the top bar to open your database."
+                                                  : (window.activeClient.model.filterText.length > 0
+                                                     ? "No keys in the current page match \"" + window.activeClient.model.filterText + "\"."
                                                      : "Click Load Range to scan keys from the database, or press + New Key to insert data.")
                                             color: "#64748b"
                                             font.pixelSize: 12
@@ -1084,16 +1095,16 @@ ApplicationWindow {
                                     AppButton {
                                         text: "Save Key (Set)"
                                         variant: "primary"
-                                        enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly && keyEditor.text.length > 0
+                                        enabled: window.activeClient.connected && !window.activeClient.busy && !window.activeClient.readOnly && keyEditor.text.length > 0
                                         tooltipText: "Write key/value immediately (Ctrl+S)"
-                                        onClicked: fdbClient.setValue(keyEditor.text, valueEditor.text, window.inputHex)
+                                        onClicked: window.activeClient.setValue(keyEditor.text, valueEditor.text, window.inputHex)
                                     }
 
                                     AppButton {
                                         text: "Delete Key"
                                         variant: "danger"
-                                        enabled: fdbClient.connected && !fdbClient.busy && !fdbClient.readOnly && keyEditor.text.length > 0
-                                        tooltipText: "Delete this key from FoundationDB"
+                                        enabled: window.activeClient.connected && !window.activeClient.busy && !window.activeClient.readOnly && keyEditor.text.length > 0
+                                        tooltipText: "Delete this key from database"
                                         onClicked: deleteKeyDialog.open()
                                     }
 
@@ -2011,7 +2022,7 @@ ApplicationWindow {
 
                 Label {
                     Layout.fillWidth: true
-                    text: fdbClient.statusMessage
+                    text: window.activeClient.statusMessage
                     font.pixelSize: 11
                     color: {
                         if (fdbClient.statusKind === "error") return "#fca5a5"
