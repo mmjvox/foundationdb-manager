@@ -17,12 +17,28 @@ set(FDB_TUPLE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fdb_tuple")
 
 qt_add_executable(fdb-manager
     src/main.cpp
+    src/KvBackend.h
     src/FdbClient.h
     src/FdbClient.cpp
     src/KeyValueModel.h
     src/KeyValueModel.cpp
     "${FDB_TUPLE_DIR}/src/FdbTuple.cpp"
 )
+
+option(FDB_MANAGER_USE_ROCKSDB "Enable optional RocksDB backend" OFF)
+if(FDB_MANAGER_USE_ROCKSDB)
+    find_package(RocksDB QUIET)
+    if(RocksDB_FOUND)
+        target_sources(fdb-manager PRIVATE src/RocksDbBackend.h src/RocksDbBackend.cpp)
+        target_link_libraries(fdb-manager PRIVATE RocksDB::rocksdb)
+        target_compile_definitions(fdb-manager PRIVATE FDB_MANAGER_HAS_ROCKSDB=1)
+    else()
+        find_library(ROCKSDB_LIB NAMES rocksdb REQUIRED)
+        target_sources(fdb-manager PRIVATE src/RocksDbBackend.h src/RocksDbBackend.cpp)
+        target_link_libraries(fdb-manager PRIVATE "${ROCKSDB_LIB}")
+        target_compile_definitions(fdb-manager PRIVATE FDB_MANAGER_HAS_ROCKSDB=1)
+    endif()
+endif()
 
 qt_add_qml_module(fdb-manager
     URI FdbManager
