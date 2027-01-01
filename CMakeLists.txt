@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick QuickControls2)
+find_package(Boost REQUIRED)
 
 qt_standard_project_setup(REQUIRES 6.5)
 if(COMMAND qt_policy)
@@ -72,6 +73,7 @@ if(FDB_MANAGER_USE_CONAN_FDB)
         Qt6::Gui
         Qt6::Quick
         Qt6::QuickControls2
+        Boost::headers
         FoundationDB::fdb_c
     )
     set_target_properties(fdb-manager PROPERTIES
@@ -88,6 +90,7 @@ else()
         Qt6::Gui
         Qt6::Quick
         Qt6::QuickControls2
+        Boost::headers
         "${FDB_C_LIBRARY}"
     )
     set_target_properties(fdb-manager PROPERTIES
@@ -111,6 +114,7 @@ if(FDB_MANAGER_BUILD_TESTS)
     )
     target_link_libraries(fdb_manager_tests PRIVATE
         Qt6::Core
+        Boost::headers
     )
     add_test(NAME fdb_manager_tests COMMAND fdb_manager_tests)
 endif()
