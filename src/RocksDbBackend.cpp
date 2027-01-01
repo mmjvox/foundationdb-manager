@@ -60,10 +60,11 @@ void RocksDbBackend::connectToCluster(const QString& dbPath) {
     rocksdb::Options opts;
     opts.create_if_missing = !m_readOnly;
 
-    std::unique_ptr<rocksdb::DB> openedDb;
+    rocksdb::DB* rawDb = nullptr;
     rocksdb::Status st = m_readOnly
-        ? rocksdb::DB::OpenForReadOnly(opts, trimmed.toStdString(), &openedDb)
-        : rocksdb::DB::Open(opts, trimmed.toStdString(), &openedDb);
+        ? rocksdb::DB::OpenForReadOnly(opts, trimmed.toStdString(), &rawDb)
+        : rocksdb::DB::Open(opts, trimmed.toStdString(), &rawDb);
+    std::unique_ptr<rocksdb::DB> openedDb(rawDb);
 
     if (!st.ok() || !openedDb) {
         m_db.reset();
