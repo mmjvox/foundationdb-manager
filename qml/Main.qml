@@ -281,15 +281,15 @@ ApplicationWindow {
 
                 AppButton {
                     text: ""
-                    compact: true
-                    variant: "ghost"
-                    implicitWidth: 30
-                    Icon {
+                    implicitWidth: 28
+                    variant: "secondary"
+                    Image {
                         anchors.centerIn: parent
-                        name: Theme.dark ? "sun" : "moon"
-                        size: 16
-                        strokeWidth: 1.9
-                        color: Theme.text
+                        source: Theme.dark ? "icons/sun.svg" : "icons/moon.svg"
+                        sourceSize: Qt.size(36, 36)
+                        width: 18
+                        height: 18
+                        smooth: true
                     }
                     tooltipText: Theme.dark ? "Switch to light mode" : "Switch to dark mode"
                     onClicked: {

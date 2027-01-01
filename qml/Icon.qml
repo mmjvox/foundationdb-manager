@@ -9,6 +9,7 @@ Item {
     property color color: Theme.text
     property real size: 22
     property real strokeWidth: 1.7
+    property bool filled: false
 
     implicitWidth: size
     implicitHeight: size
@@ -19,7 +20,7 @@ Item {
         "layers": "M12 2 2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5",
         "history": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2",
         "sliders": "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6",
-        "moon": "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
+        "moon": "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z",
         "sun": "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4"
     })
 
@@ -37,7 +38,7 @@ Item {
             ShapePath {
                 strokeColor: root.color
                 strokeWidth: root.strokeWidth
-                fillColor: "transparent"
+                fillColor: root.filled ? root.color : "transparent"
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 PathSvg { path: root.paths[root.name] || "" }
