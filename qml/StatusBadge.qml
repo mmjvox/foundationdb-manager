@@ -7,27 +7,27 @@ Rectangle {
     property string text: ""
     property string tone: "neutral" // "neutral", "blue", "green", "amber", "red", "purple"
 
-    implicitHeight: 18
+    implicitHeight: 20
     implicitWidth: lbl.implicitWidth + 12
     radius: 4
 
     color: {
-        if (tone === "blue") return "#172554"
-        if (tone === "green") return "#062e22"
-        if (tone === "amber") return "#332209"
-        if (tone === "red") return "#36131a"
-        if (tone === "purple") return "#291745"
-        return "#1e2636"
+        if (tone === "blue") return "#e9efff"
+        if (tone === "green") return "#e4f7ee"
+        if (tone === "amber") return "#fff5e3"
+        if (tone === "red") return "#fdeeee"
+        if (tone === "purple") return "#f2eaff"
+        return "#eff0f1"
     }
 
     border.width: 1
     border.color: {
-        if (tone === "blue") return "#1e40af"
-        if (tone === "green") return "#059669"
+        if (tone === "blue") return "#3a3a3c"
+        if (tone === "green") return "#a9e2c9"
         if (tone === "amber") return "#d97706"
         if (tone === "red") return "#dc2626"
-        if (tone === "purple") return "#7c3aed"
-        return "#2c364a"
+        if (tone === "purple") return "#d9c3fb"
+        return "#e3e5e7"
     }
 
     Label {
@@ -35,14 +35,14 @@ Rectangle {
         anchors.centerIn: parent
         text: badge.text
         font.pixelSize: 10
-        font.weight: Font.Bold
+        font.weight: Font.Medium
         color: {
-            if (tone === "blue") return "#93c5fd"
-            if (tone === "green") return "#6ee7b7"
-            if (tone === "amber") return "#fcd34d"
-            if (tone === "red") return "#fca5a5"
-            if (tone === "purple") return "#d8b4fe"
-            return "#94a3b8"
+            if (tone === "blue") return "#1d4ed8"
+            if (tone === "green") return "#047857"
+            if (tone === "amber") return "#b45309"
+            if (tone === "red") return "#d62f2f"
+            if (tone === "purple") return "#6d28d9"
+            return "#6b7076"
         }
     }
 }

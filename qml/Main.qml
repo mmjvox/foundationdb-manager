@@ -10,7 +10,7 @@ ApplicationWindow {
     minimumHeight: 640
     visible: true
     title: "FoundationDB Studio v" + appVersion
-    color: "#0d1117"
+    color: "#eef2f6"
 
     property int currentTab: 0 // 0: Explorer, 1: Cluster, 2: Batch, 3: Audit, 4: Settings
     property bool inputHex: false
@@ -85,70 +85,56 @@ ApplicationWindow {
         onTriggered: fdbClient.fetchClusterStatus()
     }
 
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: "#e9f1f8" }
+            GradientStop { position: 0.55; color: "#f6f5f3" }
+            GradientStop { position: 1.0; color: "#e6eef7" }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        spacing: 0
+        anchors.margins: 14
+        spacing: 12
 
         // ==========================================
         // TOP HEADER BAR
         // ==========================================
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 54
-            color: "#131822"
-
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: "#222b3a"
-            }
+            Layout.preferredHeight: 50
+            color: "transparent"
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                spacing: 12
+                anchors.leftMargin: 0
+                anchors.rightMargin: 0
+                spacing: 10
 
                 // App Brand
                 RowLayout {
                     spacing: 9
 
-                    Rectangle {
-                        width: 30
-                        height: 30
-                        radius: 7
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#3b82f6" }
-                            GradientStop { position: 1.0; color: "#1d4ed8" }
-                        }
-
-                        Label {
-                            anchors.centerIn: parent
-                            text: "FDB"
-                            color: "#ffffff"
-                            font.pixelSize: 10
-                            font.weight: Font.Black
-                        }
-                    }
-
                     ColumnLayout {
                         spacing: 0
                         Label {
                             text: "FoundationDB"
-                            color: "#f1f5f9"
+                            color: "#0b0b0c"
                             font.pixelSize: 13
                             font.weight: Font.Bold
                         }
                         Label {
                             text: "Manager Studio"
-                            color: "#64748b"
+                            color: "#9a9fa6"
                             font.pixelSize: 10
                         }
                     }
                 }
 
-                Rectangle { width: 1; height: 24; color: "#222b3a"; Layout.leftMargin: 4; Layout.rightMargin: 4 }
+                Item { width: 4; height: 1 }
 
                 // Backend Selector (compact badge without dropdown arrow)
                 AppComboBox {
@@ -177,7 +163,7 @@ ApplicationWindow {
                                 width: 18
                                 height: 18
                                 radius: 4
-                                color: modelData === "FDB" ? "#2563eb" : "#d97706"
+                                color: modelData === "FDB" ? "#0b0b0c" : "#d97706"
                                 Label {
                                     anchors.centerIn: parent
                                     text: modelData === "FDB" ? "F" : "R"
@@ -189,7 +175,7 @@ ApplicationWindow {
                             Label {
                                 Layout.alignment: Qt.AlignVCenter
                                 text: modelData
-                                color: highlighted ? "#ffffff" : "#e2e8f0"
+                                color: highlighted ? "#ffffff" : "#1b1c1e"
                                 font.pixelSize: 11
                                 font.bold: true
                                 verticalAlignment: Text.AlignVCenter
@@ -198,8 +184,8 @@ ApplicationWindow {
                         }
 
                         background: Rectangle {
-                            color: highlighted ? "#1e293b" : "transparent"
-                            radius: 4
+                            color: highlighted ? "#f0f1f2" : "transparent"
+                            radius: 8
                         }
                     }
 
@@ -213,7 +199,7 @@ ApplicationWindow {
                             width: 18
                             height: 18
                             radius: 4
-                            color: backendCombo.currentText === "FDB" ? "#2563eb" : "#d97706"
+                            color: backendCombo.currentText === "FDB" ? "#0b0b0c" : "#d97706"
                             Label {
                                 anchors.centerIn: parent
                                 text: backendCombo.currentText === "FDB" ? "F" : "R"
@@ -228,7 +214,7 @@ ApplicationWindow {
                             text: backendCombo.displayText
                             font.pixelSize: 11
                             font.bold: true
-                            color: "#f1f5f9"
+                            color: "#0b0b0c"
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
@@ -268,7 +254,6 @@ ApplicationWindow {
                 AppToggle {
                     text: "Read-Only"
                     checked: window.activeClient.readOnly
-                    accentColor: "#f59e0b"
                     tooltipText: "Safety lock: prevents writes, deletes, atomic mutations, and range clears"
                     onToggled: window.activeClient.readOnly = checked
                 }
@@ -276,12 +261,11 @@ ApplicationWindow {
                 AppToggle {
                     text: "System Keys"
                     checked: fdbClient.accessSystemKeys
-                    accentColor: "#8b5cf6"
                     tooltipText: "Allow access to \\xff system keyspace"
                     onToggled: fdbClient.accessSystemKeys = checked
                 }
 
-                Rectangle { width: 1; height: 24; color: "#222b3a" }
+                Item { width: 2; height: 1 }
 
                 AppButton {
                     text: "Export"
@@ -315,106 +299,75 @@ ApplicationWindow {
             Layout.fillHeight: true
             spacing: 0
 
-            // Left Navigation Sidebar
+            // Left Navigation Rail
             Rectangle {
-                Layout.preferredWidth: 196
+                Layout.preferredWidth: 84
                 Layout.fillHeight: true
-                color: "#131822"
-
-                Rectangle {
-                    anchors.right: parent.right
-                    width: 1
-                    height: parent.height
-                    color: "#222b3a"
-                }
+                Layout.rightMargin: 12
+                radius: 8
+                color: "#ffffff"
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 4
-
-                    Label {
-                        text: "WORKSPACE"
-                        color: "#64748b"
-                        font.pixelSize: 10
-                        font.weight: Font.Bold
-                        Layout.leftMargin: 8
-                        Layout.topMargin: 4
-                        Layout.bottomMargin: 4
-                    }
+                    anchors.topMargin: 14
+                    anchors.bottomMargin: 14
+                    spacing: 0
 
                     Repeater {
                         model: [
-                            { idx: 0, icon: "⊞", title: "Data Explorer", badge: fdbClient.model.totalCount > 0 ? String(fdbClient.model.totalCount) : "" },
-                            { idx: 1, icon: "◉", title: "Cluster Health", badge: fdbClient.connected ? (fdbClient.clusterSummary.healthy ? "OK" : "!") : "" },
-                            { idx: 2, icon: " stack", glyph: "Layers", symbol: "≡", title: "Batch Queue", badge: fdbClient.pendingBatchCount > 0 ? String(fdbClient.pendingBatchCount) : "" },
-                            { idx: 3, icon: "⏱", title: "Audit Log", badge: fdbClient.auditLog.length > 0 ? String(fdbClient.auditLog.length) : "" },
-                            { idx: 4, icon: "⚙", title: "Profiles & Options", badge: fdbClient.profileNames.length > 0 ? String(fdbClient.profileNames.length) : "" }
+                            { idx: 0, icon: "⊞", title: "Explorer", tip: "Data Explorer", badge: fdbClient.model.totalCount > 0 ? String(fdbClient.model.totalCount) : "" },
+                            { idx: 1, icon: "◉", title: "Cluster", tip: "Cluster Health", badge: fdbClient.connected ? (fdbClient.clusterSummary.healthy ? "OK" : "!") : "" },
+                            { idx: 2, icon: "≡", title: "Batch", tip: "Batch Queue", badge: fdbClient.pendingBatchCount > 0 ? String(fdbClient.pendingBatchCount) : "" },
+                            { idx: 3, icon: "⏱", title: "Audit", tip: "Audit Log", badge: fdbClient.auditLog.length > 0 ? String(fdbClient.auditLog.length) : "" },
+                            { idx: 4, icon: "⚙", title: "Options", tip: "Profiles & Options", badge: fdbClient.profileNames.length > 0 ? String(fdbClient.profileNames.length) : "" }
                         ]
 
-                        Rectangle {
+                        Item {
                             id: navItem
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 38
-                            radius: 7
+                            Layout.preferredHeight: 76
                             readonly property bool active: window.currentTab === modelData.idx
-                            color: active ? "#1e293b" : (navMouse.containsMouse ? "#182030" : "transparent")
-                            border.width: active ? 1 : 0
-                            border.color: "#2e3f5c"
+                            readonly property color fg: active ? "#7a3fd1" : (navMouse.containsMouse ? "#3f4a5a" : "#5d6b7e")
 
-                            Rectangle {
-                                visible: navItem.active
-                                width: 3
-                                height: 18
-                                radius: 2
-                                anchors.left: parent.left
-                                anchors.leftMargin: 4
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: "#3b82f6"
-                            }
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 6
 
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 10
-                                spacing: 9
-
-                                Label {
-                                    text: modelData.symbol ? modelData.symbol : modelData.icon
-                                    color: navItem.active ? "#60a5fa" : "#94a3b8"
-                                    font.pixelSize: 14
-                                    Layout.preferredWidth: 16
-                                    horizontalAlignment: Text.AlignHCenter
-                                }
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: modelData.title
-                                    color: navItem.active ? "#f1f5f9" : "#94a3b8"
-                                    font.pixelSize: 12
-                                    font.weight: navItem.active ? Font.DemiBold : Font.Medium
-                                    elide: Text.ElideRight
-                                }
-
-                                Rectangle {
-                                    visible: modelData.badge.length > 0
-                                    implicitHeight: 17
-                                    implicitWidth: Math.max(18, navBadgeLbl.implicitWidth + 8)
-                                    radius: 8
-                                    color: (modelData.idx === 2 && fdbClient.pendingBatchCount > 0)
-                                           ? "#2563eb"
-                                           : (modelData.badge === "!" ? "#92400e" : (modelData.badge === "OK" ? "#065f46" : "#243044"))
+                                Item {
+                                    width: 26
+                                    height: 26
+                                    anchors.horizontalCenter: parent.horizontalCenter
 
                                     Label {
-                                        id: navBadgeLbl
                                         anchors.centerIn: parent
-                                        text: modelData.badge
-                                        color: "#e2e8f0"
-                                        font.pixelSize: 10
-                                        font.bold: true
+                                        text: modelData.icon
+                                        color: navItem.fg
+                                        font.pixelSize: 22
+                                    }
+
+                                    Rectangle {
+                                        visible: modelData.badge.length > 0
+                                        x: parent.width - 2
+                                        y: -2
+                                        width: 7
+                                        height: 7
+                                        radius: 3.5
+                                        color: modelData.badge === "!" ? "#e5484d" : "#7a3fd1"
                                     }
                                 }
+
+                                Label {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: modelData.title
+                                    color: navItem.fg
+                                    font.pixelSize: 11
+                                    font.weight: navItem.active ? Font.DemiBold : Font.Normal
+                                }
                             }
+
+                            ToolTip.visible: navMouse.containsMouse
+                            ToolTip.delay: 400
+                            ToolTip.text: modelData.tip
 
                             MouseArea {
                                 id: navMouse
@@ -436,34 +389,6 @@ ApplicationWindow {
                     }
 
                     Item { Layout.fillHeight: true }
-
-                    // Keyboard Shortcut Helper Card
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: shortcutCol.implicitHeight + 16
-                        radius: 7
-                        color: "#0f141d"
-                        border.width: 1
-                        border.color: "#1e2636"
-
-                        ColumnLayout {
-                            id: shortcutCol
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 4
-
-                            Label {
-                                text: "SHORTCUTS"
-                                color: "#64748b"
-                                font.pixelSize: 9
-                                font.bold: true
-                            }
-                            Label { text: "Ctrl+R / F5   Reload Range"; color: "#94a3b8"; font.pixelSize: 10; font.family: "monospace" }
-                            Label { text: "Ctrl+F        Filter Keys"; color: "#94a3b8"; font.pixelSize: 10; font.family: "monospace" }
-                            Label { text: "Ctrl+N        New Key"; color: "#94a3b8"; font.pixelSize: 10; font.family: "monospace" }
-                            Label { text: "Ctrl+S        Save Key"; color: "#94a3b8"; font.pixelSize: 10; font.family: "monospace" }
-                        }
-                    }
                 }
             }
 
@@ -488,9 +413,9 @@ ApplicationWindow {
                         Layout.rightMargin: 12
                         implicitHeight: queryCol.implicitHeight + 18
                         radius: 8
-                        color: "#171d29"
+                        color: "#ffffff"
                         border.width: 1
-                        border.color: "#252e3f"
+                        border.color: "#eceeef"
 
                         ColumnLayout {
                             id: queryCol
@@ -504,7 +429,7 @@ ApplicationWindow {
 
                                 Label {
                                     text: "Prefix"
-                                    color: "#94a3b8"
+                                    color: "#6b7076"
                                     font.pixelSize: 12
                                     font.weight: Font.Medium
                                 }
@@ -522,7 +447,7 @@ ApplicationWindow {
 
                                 Label {
                                     text: "Limit"
-                                    color: "#94a3b8"
+                                    color: "#6b7076"
                                     font.pixelSize: 12
                                 }
 
@@ -535,7 +460,7 @@ ApplicationWindow {
                                     implicitWidth: 108
                                 }
 
-                                Rectangle { width: 1; height: 22; color: "#252e3f" }
+                                Rectangle { width: 1; height: 22; color: "#eceeef" }
 
                                 AppToggle {
                                     text: "Tuple"
@@ -589,7 +514,7 @@ ApplicationWindow {
 
                                 Label {
                                     text: "Subspaces:"
-                                    color: "#64748b"
+                                    color: "#9a9fa6"
                                     font.pixelSize: 11
                                     height: 24
                                     verticalAlignment: Text.AlignVCenter
@@ -640,7 +565,7 @@ ApplicationWindow {
                                 height: 36
                                 radius: 1
                                 anchors.centerIn: parent
-                                color: SplitHandle.hovered || SplitHandle.pressed ? "#3b82f6" : "#252e3f"
+                                color: SplitHandle.hovered || SplitHandle.pressed ? "#161616" : "#eceeef"
                             }
                         }
 
@@ -649,9 +574,9 @@ ApplicationWindow {
                             SplitView.preferredWidth: 560
                             SplitView.minimumWidth: 340
                             radius: 8
-                            color: "#171d29"
+                            color: "#ffffff"
                             border.width: 1
-                            border.color: "#252e3f"
+                            border.color: "#eceeef"
 
                             ColumnLayout {
                                 anchors.fill: parent
@@ -667,7 +592,7 @@ ApplicationWindow {
                                         text: window.activeClient.model.filterText.length > 0
                                               ? ("Keys (" + window.activeClient.model.count + " / " + window.activeClient.model.totalCount + ")")
                                               : ("Keys (" + window.activeClient.model.totalCount + (window.activeClient.hasMore ? "+" : "") + ")")
-                                        color: "#f1f5f9"
+                                        color: "#0b0b0c"
                                         font.pixelSize: 13
                                         font.weight: Font.DemiBold
                                     }
@@ -723,9 +648,9 @@ ApplicationWindow {
                                             height: 60
                                             radius: 6
                                             readonly property bool selected: kvList.currentIndex === index
-                                            color: selected ? "#1d2d4a" : (rowMouse.containsMouse ? "#1c2434" : "#111620")
+                                            color: selected ? "#e9efff" : (rowMouse.containsMouse ? "#f0f1f2" : "#f5f6f6")
                                             border.width: 1
-                                            border.color: selected ? "#3b82f6" : (rowMouse.containsMouse ? "#2e3b52" : "#1e2636")
+                                            border.color: selected ? "#161616" : (rowMouse.containsMouse ? "#e3e5e7" : "#eff0f1")
 
                                             Rectangle {
                                                 visible: rowCard.selected
@@ -736,7 +661,7 @@ ApplicationWindow {
                                                 anchors.topMargin: 6
                                                 anchors.bottomMargin: 6
                                                 radius: 2
-                                                color: "#3b82f6"
+                                                color: "#161616"
                                             }
 
                                             MouseArea {
@@ -766,7 +691,7 @@ ApplicationWindow {
                                                     Label {
                                                         Layout.fillWidth: true
                                                         text: keyText.length > 0 ? keyText : "(empty key)"
-                                                        color: rowCard.selected ? "#93c5fd" : "#60a5fa"
+                                                        color: rowCard.selected ? "#1d4ed8" : "#0b0b0c"
                                                         font.family: "monospace"
                                                         font.pixelSize: 12
                                                         font.bold: true
@@ -786,7 +711,7 @@ ApplicationWindow {
 
                                                     Label {
                                                         text: keySize + "B · " + valueSize + "B"
-                                                        color: "#64748b"
+                                                        color: "#9a9fa6"
                                                         font.family: "monospace"
                                                         font.pixelSize: 10
                                                     }
@@ -795,7 +720,7 @@ ApplicationWindow {
                                                 Label {
                                                     Layout.fillWidth: true
                                                     text: valueText.length > 0 ? valueText.replace(/\n/g, " ") : "∅ (empty value)"
-                                                    color: valueText.length > 0 ? "#cbd5e1" : "#64748b"
+                                                    color: valueText.length > 0 ? "#2c2e31" : "#9a9fa6"
                                                     font.family: "monospace"
                                                     font.pixelSize: 11
                                                     elide: Text.ElideRight
@@ -823,7 +748,7 @@ ApplicationWindow {
                                                   : (window.activeClient.model.filterText.length > 0
                                                      ? "No Matching Keys"
                                                      : "No Keys Loaded")
-                                            color: "#e2e8f0"
+                                            color: "#1b1c1e"
                                             font.pixelSize: 15
                                             font.bold: true
                                         }
@@ -837,7 +762,7 @@ ApplicationWindow {
                                                   : (window.activeClient.model.filterText.length > 0
                                                      ? "No keys in the current page match \"" + window.activeClient.model.filterText + "\"."
                                                      : "Click Load Range to scan keys from the database, or press + New Key to insert data.")
-                                            color: "#64748b"
+                                            color: "#9a9fa6"
                                             font.pixelSize: 12
                                         }
 
@@ -876,9 +801,9 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 36
                                     radius: 6
-                                    color: "#111620"
+                                    color: "#f5f6f6"
                                     border.width: 1
-                                    border.color: "#1e2636"
+                                    border.color: "#eff0f1"
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -897,7 +822,7 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignHCenter
                                             text: "Page " + fdbClient.pageNumber + (fdbClient.hasMore ? "  ·  More keys available" : "")
-                                            color: "#94a3b8"
+                                            color: "#6b7076"
                                             font.pixelSize: 11
                                         }
 
@@ -917,9 +842,9 @@ ApplicationWindow {
                             SplitView.fillWidth: true
                             SplitView.minimumWidth: 360
                             radius: 8
-                            color: "#171d29"
+                            color: "#ffffff"
                             border.width: 1
-                            border.color: "#252e3f"
+                            border.color: "#eceeef"
 
                             ColumnLayout {
                                 anchors.fill: parent
@@ -933,7 +858,7 @@ ApplicationWindow {
 
                                     Label {
                                         text: kvList.currentIndex >= 0 ? "Key / Value Inspector" : "New Key / Value Editor"
-                                        color: "#f1f5f9"
+                                        color: "#0b0b0c"
                                         font.pixelSize: 13
                                         font.weight: Font.DemiBold
                                     }
@@ -958,9 +883,9 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     implicitHeight: 36
                                     radius: 6
-                                    color: "#2a1f0d"
+                                    color: "#fff5e3"
                                     border.width: 1
-                                    border.color: "#5c4318"
+                                    border.color: "#f6dcae"
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -971,7 +896,7 @@ ApplicationWindow {
                                         Label {
                                             Layout.fillWidth: true
                                             text: "Read-Only lock is active. Unlock to add, edit, or delete keys."
-                                            color: "#fcd34d"
+                                            color: "#b45309"
                                             font.pixelSize: 11
                                             elide: Text.ElideRight
                                         }
@@ -992,14 +917,14 @@ ApplicationWindow {
 
                                     Label {
                                         text: "Key"
-                                        color: "#94a3b8"
+                                        color: "#6b7076"
                                         font.pixelSize: 12
                                         font.weight: Font.Medium
                                     }
 
                                     Label {
                                         text: "(" + keyEditor.text.length + " chars)"
-                                        color: "#64748b"
+                                        color: "#9a9fa6"
                                         font.pixelSize: 11
                                     }
 
@@ -1031,14 +956,14 @@ ApplicationWindow {
 
                                     Label {
                                         text: "Value"
-                                        color: "#94a3b8"
+                                        color: "#6b7076"
                                         font.pixelSize: 12
                                         font.weight: Font.Medium
                                     }
 
                                     Label {
                                         text: "(" + valueEditor.text.length + " chars)"
-                                        color: "#64748b"
+                                        color: "#9a9fa6"
                                         font.pixelSize: 11
                                     }
 
@@ -1080,9 +1005,9 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     radius: 6
-                                    color: "#0f141d"
+                                    color: "#f5f6f6"
                                     border.width: 1
-                                    border.color: valueEditor.activeFocus ? "#3b82f6" : "#252e3f"
+                                    border.color: valueEditor.activeFocus ? "#161616" : "#eceeef"
 
                                     ScrollView {
                                         anchors.fill: parent
@@ -1091,12 +1016,12 @@ ApplicationWindow {
 
                                         TextArea {
                                             id: valueEditor
-                                            color: "#f1f5f9"
+                                            color: "#0b0b0c"
                                             placeholderText: window.inputHex
                                                              ? "Enter hex value bytes..."
                                                              : "Enter UTF-8 string, JSON object, or tuple e.g. (\"Alice\", true)..."
-                                            placeholderTextColor: "#64748b"
-                                            selectionColor: "#2563eb"
+                                            placeholderTextColor: "#9a9fa6"
+                                            selectionColor: "#0b0b0c"
                                             selectedTextColor: "#ffffff"
                                             font.family: "monospace"
                                             font.pixelSize: 12
@@ -1116,9 +1041,9 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     implicitHeight: hexCol.implicitHeight + 14
                                     radius: 6
-                                    color: "#111620"
+                                    color: "#f5f6f6"
                                     border.width: 1
-                                    border.color: "#1e2636"
+                                    border.color: "#eff0f1"
 
                                     ColumnLayout {
                                         id: hexCol
@@ -1133,7 +1058,7 @@ ApplicationWindow {
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: "Key: " + window.selectedKeyHex
-                                                color: "#94a3b8"
+                                                color: "#6b7076"
                                                 font.family: "monospace"
                                                 font.pixelSize: 10
                                                 elide: Text.ElideRight
@@ -1152,7 +1077,7 @@ ApplicationWindow {
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: "Val: " + (window.selectedValueHex.length > 0 ? window.selectedValueHex : "∅")
-                                                color: "#64748b"
+                                                color: "#9a9fa6"
                                                 font.family: "monospace"
                                                 font.pixelSize: 10
                                                 elide: Text.ElideRight
@@ -1213,9 +1138,9 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 44
                                     radius: 6
-                                    color: "#111620"
+                                    color: "#f5f6f6"
                                     border.width: 1
-                                    border.color: "#1e2636"
+                                    border.color: "#eff0f1"
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -1225,7 +1150,7 @@ ApplicationWindow {
 
                                         Label {
                                             text: "Atomic Mutation:"
-                                            color: "#94a3b8"
+                                            color: "#6b7076"
                                             font.pixelSize: 11
                                             font.weight: Font.Medium
                                         }
@@ -1266,9 +1191,9 @@ ApplicationWindow {
                         Layout.rightMargin: 14
                         Layout.preferredHeight: 58
                         radius: 8
-                        color: "#171d29"
+                        color: "#ffffff"
                         border.width: 1
-                        border.color: "#252e3f"
+                        border.color: "#eceeef"
 
                         RowLayout {
                             anchors.fill: parent
@@ -1280,7 +1205,7 @@ ApplicationWindow {
                                 spacing: 2
                                 Label {
                                     text: window.useRocksDb ? "RocksDB Storage Telemetry" : "Cluster Telemetry & Status"
-                                    color: "#f1f5f9"
+                                    color: "#0b0b0c"
                                     font.pixelSize: 15
                                     font.weight: Font.Bold
                                 }
@@ -1288,7 +1213,7 @@ ApplicationWindow {
                                     text: window.useRocksDb
                                           ? "Embedded stats from rocksdb::DB::GetProperty()"
                                           : "Live diagnostics parsed from \\xff\\xff/status/json"
-                                    color: "#64748b"
+                                    color: "#9a9fa6"
                                     font.pixelSize: 11
                                 }
                             }
@@ -1308,7 +1233,6 @@ ApplicationWindow {
                             AppToggle {
                                 text: "Live Auto-Refresh (5s)"
                                 checked: window.autoRefreshStatus
-                                accentColor: "#10b981"
                                 onToggled: window.autoRefreshStatus = checked
                             }
 
@@ -1353,7 +1277,7 @@ ApplicationWindow {
                                    ? (fdbClient.clusterSummary.processes + " / " + fdbClient.clusterSummary.machines)
                                    : "-"
                             subtitle: "Active FDB worker processes"
-                            accentColor: "#3b82f6"
+                            accentColor: "#161616"
                         }
 
                         MetricCard {
@@ -1361,7 +1285,6 @@ ApplicationWindow {
                             title: "COORDINATORS"
                             value: fdbClient.clusterSummary.valid ? String(fdbClient.clusterSummary.coordinators) : "-"
                             subtitle: "Quorum coordination nodes"
-                            accentColor: "#8b5cf6"
                         }
 
                         MetricCard {
@@ -1381,7 +1304,6 @@ ApplicationWindow {
                                    ? (Number(fdbClient.clusterSummary.kvMB || 0).toFixed(2) + " MB")
                                    : "-"
                             subtitle: "Sum of key-value logical bytes"
-                            accentColor: "#10b981"
                         }
 
                         MetricCard {
@@ -1391,7 +1313,6 @@ ApplicationWindow {
                                    ? (Number(fdbClient.clusterSummary.diskMB || 0).toFixed(1) + " MB")
                                    : "-"
                             subtitle: "Storage & log files on disk"
-                            accentColor: "#f59e0b"
                         }
 
                         MetricCard {
@@ -1401,7 +1322,7 @@ ApplicationWindow {
                                    ? (Number(fdbClient.clusterSummary.readHz || 0).toFixed(1) + " / " + Number(fdbClient.clusterSummary.writeHz || 0).toFixed(1) + " Hz")
                                    : "-"
                             subtitle: "Operations per second"
-                            accentColor: "#3b82f6"
+                            accentColor: "#161616"
                         }
 
                         MetricCard {
@@ -1425,9 +1346,9 @@ ApplicationWindow {
                         Layout.rightMargin: 14
                         implicitHeight: msgCol.implicitHeight + 18
                         radius: 8
-                        color: "#2a1f0d"
+                        color: "#fff5e3"
                         border.width: 1
-                        border.color: "#5c4318"
+                        border.color: "#f6dcae"
 
                         ColumnLayout {
                             id: msgCol
@@ -1440,7 +1361,7 @@ ApplicationWindow {
                                 StatusBadge { text: "CLUSTER MESSAGES"; tone: "amber" }
                                 Label {
                                     text: (fdbClient.clusterSummary.messages ? fdbClient.clusterSummary.messages.length : 0) + " notice(s)"
-                                    color: "#fcd34d"
+                                    color: "#b45309"
                                     font.pixelSize: 11
                                     font.weight: Font.DemiBold
                                 }
@@ -1451,7 +1372,7 @@ ApplicationWindow {
                                 Label {
                                     Layout.fillWidth: true
                                     text: "• " + modelData
-                                    color: "#fde68a"
+                                    color: "#92400e"
                                     font.pixelSize: 11
                                     wrapMode: Text.WordWrap
                                 }
@@ -1467,9 +1388,9 @@ ApplicationWindow {
                         Layout.rightMargin: 14
                         Layout.bottomMargin: 14
                         radius: 8
-                        color: "#171d29"
+                        color: "#ffffff"
                         border.width: 1
-                        border.color: "#252e3f"
+                        border.color: "#eceeef"
 
                         ColumnLayout {
                             anchors.fill: parent
@@ -1480,7 +1401,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Label {
                                     text: "Raw Cluster Status JSON"
-                                    color: "#f1f5f9"
+                                    color: "#0b0b0c"
                                     font.pixelSize: 13
                                     font.weight: Font.DemiBold
                                 }
@@ -1497,9 +1418,9 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 radius: 6
-                                color: "#0f141d"
+                                color: "#f5f6f6"
                                 border.width: 1
-                                border.color: "#1e2636"
+                                border.color: "#eff0f1"
 
                                 ScrollView {
                                     anchors.fill: parent
@@ -1515,8 +1436,8 @@ ApplicationWindow {
                                                  : (fdbClient.connected ? "Click Refresh Status to query \\xff\\xff/status/json..." : "Connect to a cluster to view status telemetry."))
                                         font.family: "monospace"
                                         font.pixelSize: 12
-                                        color: "#cbd5e1"
-                                        selectionColor: "#2563eb"
+                                        color: "#2c2e31"
+                                        selectionColor: "#0b0b0c"
                                         wrapMode: TextArea.WrapAnywhere
                                         background: null
                                     }
@@ -1537,9 +1458,9 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         Layout.margins: 14
                         radius: 8
-                        color: "#171d29"
+                        color: "#ffffff"
                         border.width: 1
-                        border.color: "#252e3f"
+                        border.color: "#eceeef"
 
                         ColumnLayout {
                             anchors.fill: parent
@@ -1554,13 +1475,13 @@ ApplicationWindow {
                                     spacing: 2
                                     Label {
                                         text: "Atomic Batch Transaction Queue (" + fdbClient.pendingBatchCount + ")"
-                                        color: "#f1f5f9"
+                                        color: "#0b0b0c"
                                         font.pixelSize: 15
                                         font.weight: Font.Bold
                                     }
                                     Label {
                                         text: "Queue multiple SET and DELETE mutations from the Data Explorer and commit them together in one ACID transaction."
-                                        color: "#64748b"
+                                        color: "#9a9fa6"
                                         font.pixelSize: 11
                                     }
                                 }
@@ -1589,7 +1510,7 @@ ApplicationWindow {
                                 }
                             }
 
-                            Rectangle { Layout.fillWidth: true; height: 1; color: "#252e3f" }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: "#eceeef" }
 
                             Item {
                                 Layout.fillWidth: true
@@ -1605,9 +1526,9 @@ ApplicationWindow {
                                         width: ListView.view.width
                                         height: 42
                                         radius: 6
-                                        color: "#111620"
+                                        color: "#f5f6f6"
                                         border.width: 1
-                                        border.color: "#1e2636"
+                                        border.color: "#eff0f1"
 
                                         readonly property bool isDel: modelData.indexOf("DELETE ") === 0
 
@@ -1619,7 +1540,7 @@ ApplicationWindow {
 
                                             Label {
                                                 text: "#" + (index + 1)
-                                                color: "#64748b"
+                                                color: "#9a9fa6"
                                                 font.family: "monospace"
                                                 font.pixelSize: 11
                                             }
@@ -1632,7 +1553,7 @@ ApplicationWindow {
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: isDel ? modelData.substring(7) : modelData.substring(4)
-                                                color: "#e2e8f0"
+                                                color: "#1b1c1e"
                                                 font.family: "monospace"
                                                 font.pixelSize: 12
                                                 elide: Text.ElideRight
@@ -1658,14 +1579,14 @@ ApplicationWindow {
                                     Label {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: "Batch Queue is Empty"
-                                        color: "#e2e8f0"
+                                        color: "#1b1c1e"
                                         font.pixelSize: 15
                                         font.bold: true
                                     }
                                     Label {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: "Use '+ Queue Set' or '+ Queue Del' in the Data Explorer to stage multiple operations."
-                                        color: "#64748b"
+                                        color: "#9a9fa6"
                                         font.pixelSize: 12
                                     }
                                     AppButton {
@@ -1691,9 +1612,9 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         Layout.margins: 14
                         radius: 8
-                        color: "#171d29"
+                        color: "#ffffff"
                         border.width: 1
-                        border.color: "#252e3f"
+                        border.color: "#eceeef"
 
                         ColumnLayout {
                             anchors.fill: parent
@@ -1707,13 +1628,13 @@ ApplicationWindow {
                                     spacing: 2
                                     Label {
                                         text: "Session Audit Log (" + fdbClient.auditLog.length + ")"
-                                        color: "#f1f5f9"
+                                        color: "#0b0b0c"
                                         font.pixelSize: 15
                                         font.weight: Font.Bold
                                     }
                                     Label {
                                         text: "Chronological record of all mutations executed during this session."
-                                        color: "#64748b"
+                                        color: "#9a9fa6"
                                         font.pixelSize: 11
                                     }
                                 }
@@ -1728,7 +1649,7 @@ ApplicationWindow {
                                 }
                             }
 
-                            Rectangle { Layout.fillWidth: true; height: 1; color: "#252e3f" }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: "#eceeef" }
 
                             Item {
                                 Layout.fillWidth: true
@@ -1744,9 +1665,9 @@ ApplicationWindow {
                                         width: ListView.view.width
                                         height: 38
                                         radius: 6
-                                        color: "#111620"
+                                        color: "#f5f6f6"
                                         border.width: 1
-                                        border.color: "#1e2636"
+                                        border.color: "#eff0f1"
 
                                         readonly property string badgeKind: {
                                             if (modelData.indexOf("DELETE") >= 0 || modelData.indexOf("CLEAR_RANGE") >= 0) return "red"
@@ -1774,7 +1695,7 @@ ApplicationWindow {
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: modelData
-                                                color: "#cbd5e1"
+                                                color: "#2c2e31"
                                                 font.family: "monospace"
                                                 font.pixelSize: 12
                                                 elide: Text.ElideRight
@@ -1789,7 +1710,7 @@ ApplicationWindow {
                                     anchors.centerIn: parent
                                     visible: fdbClient.auditLog.length === 0
                                     text: "No write operations recorded in this session yet."
-                                    color: "#64748b"
+                                    color: "#9a9fa6"
                                     font.pixelSize: 13
                                 }
                             }
@@ -1811,9 +1732,9 @@ ApplicationWindow {
                         Layout.bottomMargin: 14
                         Layout.leftMargin: 14
                         radius: 8
-                        color: "#171d29"
+                        color: "#ffffff"
                         border.width: 1
-                        border.color: "#252e3f"
+                        border.color: "#eceeef"
 
                         ColumnLayout {
                             anchors.fill: parent
@@ -1822,13 +1743,13 @@ ApplicationWindow {
 
                             Label {
                                 text: "Connection Profiles"
-                                color: "#f1f5f9"
+                                color: "#0b0b0c"
                                 font.pixelSize: 15
                                 font.weight: Font.Bold
                             }
                             Label {
                                 text: "Save cluster file paths alongside Read-Only, System Keys, and timeout settings."
-                                color: "#64748b"
+                                color: "#9a9fa6"
                                 font.pixelSize: 11
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
@@ -1862,7 +1783,7 @@ ApplicationWindow {
                                 }
                             }
 
-                            Rectangle { Layout.fillWidth: true; height: 1; color: "#252e3f" }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: "#eceeef" }
 
                             Item {
                                 Layout.fillWidth: true
@@ -1878,9 +1799,9 @@ ApplicationWindow {
                                         width: ListView.view.width
                                         height: 46
                                         radius: 6
-                                        color: "#111620"
+                                        color: "#f5f6f6"
                                         border.width: 1
-                                        border.color: "#1e2636"
+                                        border.color: "#eff0f1"
 
                                         RowLayout {
                                             anchors.fill: parent
@@ -1891,7 +1812,7 @@ ApplicationWindow {
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: modelData
-                                                color: "#f1f5f9"
+                                                color: "#0b0b0c"
                                                 font.pixelSize: 13
                                                 font.weight: Font.DemiBold
                                                 elide: Text.ElideRight
@@ -1936,7 +1857,7 @@ ApplicationWindow {
                                     anchors.centerIn: parent
                                     visible: fdbClient.profileNames.length === 0
                                     text: "No saved profiles yet."
-                                    color: "#64748b"
+                                    color: "#9a9fa6"
                                     font.pixelSize: 13
                                 }
                             }
@@ -1951,9 +1872,9 @@ ApplicationWindow {
                         Layout.bottomMargin: 14
                         Layout.rightMargin: 14
                         radius: 8
-                        color: "#171d29"
+                        color: "#ffffff"
                         border.width: 1
-                        border.color: "#252e3f"
+                        border.color: "#eceeef"
 
                         ColumnLayout {
                             anchors.fill: parent
@@ -1962,19 +1883,19 @@ ApplicationWindow {
 
                             Label {
                                 text: "Transaction & Database Options"
-                                color: "#f1f5f9"
+                                color: "#0b0b0c"
                                 font.pixelSize: 15
                                 font.weight: Font.Bold
                             }
                             Label {
                                 text: "Fine-tune FoundationDB C API runtime parameters applied to transactions and database handles."
-                                color: "#64748b"
+                                color: "#9a9fa6"
                                 font.pixelSize: 11
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
                             }
 
-                            Rectangle { Layout.fillWidth: true; height: 1; color: "#252e3f" }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: "#eceeef" }
 
                             GridLayout {
                                 Layout.fillWidth: true
@@ -1985,8 +1906,8 @@ ApplicationWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Label { text: "Transaction Timeout (ms)"; color: "#e2e8f0"; font.pixelSize: 12; font.weight: Font.Medium }
-                                    Label { text: "FDB_TR_OPTION_TIMEOUT — aborts slow transactions"; color: "#64748b"; font.pixelSize: 10 }
+                                    Label { text: "Transaction Timeout (ms)"; color: "#1b1c1e"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    Label { text: "FDB_TR_OPTION_TIMEOUT — aborts slow transactions"; color: "#9a9fa6"; font.pixelSize: 10 }
                                 }
                                 AppSpinBox {
                                     implicitWidth: 160
@@ -2000,8 +1921,8 @@ ApplicationWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Label { text: "Transaction Retry Limit"; color: "#e2e8f0"; font.pixelSize: 12; font.weight: Font.Medium }
-                                    Label { text: "FDB_TR_OPTION_RETRY_LIMIT — max automatic retries"; color: "#64748b"; font.pixelSize: 10 }
+                                    Label { text: "Transaction Retry Limit"; color: "#1b1c1e"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    Label { text: "FDB_TR_OPTION_RETRY_LIMIT — max automatic retries"; color: "#9a9fa6"; font.pixelSize: 10 }
                                 }
                                 AppSpinBox {
                                     implicitWidth: 160
@@ -2015,8 +1936,8 @@ ApplicationWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Label { text: "Transaction Size Limit (bytes)"; color: "#e2e8f0"; font.pixelSize: 12; font.weight: Font.Medium }
-                                    Label { text: "FDB_TR_OPTION_SIZE_LIMIT (0 = FDB 10MB default)"; color: "#64748b"; font.pixelSize: 10 }
+                                    Label { text: "Transaction Size Limit (bytes)"; color: "#1b1c1e"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    Label { text: "FDB_TR_OPTION_SIZE_LIMIT (0 = FDB 10MB default)"; color: "#9a9fa6"; font.pixelSize: 10 }
                                 }
                                 AppSpinBox {
                                     implicitWidth: 160
@@ -2030,8 +1951,8 @@ ApplicationWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Label { text: "Location Cache Size"; color: "#e2e8f0"; font.pixelSize: 12; font.weight: Font.Medium }
-                                    Label { text: "FDB_DB_OPTION_LOCATION_CACHE_SIZE"; color: "#64748b"; font.pixelSize: 10 }
+                                    Label { text: "Location Cache Size"; color: "#1b1c1e"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    Label { text: "FDB_DB_OPTION_LOCATION_CACHE_SIZE"; color: "#9a9fa6"; font.pixelSize: 10 }
                                 }
                                 AppSpinBox {
                                     implicitWidth: 160
@@ -2045,8 +1966,8 @@ ApplicationWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Label { text: "Max Concurrent Watches"; color: "#e2e8f0"; font.pixelSize: 12; font.weight: Font.Medium }
-                                    Label { text: "FDB_DB_OPTION_MAX_WATCHES"; color: "#64748b"; font.pixelSize: 10 }
+                                    Label { text: "Max Concurrent Watches"; color: "#1b1c1e"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    Label { text: "FDB_DB_OPTION_MAX_WATCHES"; color: "#9a9fa6"; font.pixelSize: 10 }
                                 }
                                 AppSpinBox {
                                     implicitWidth: 160
@@ -2060,13 +1981,12 @@ ApplicationWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Label { text: "Auto-Connect on Startup"; color: "#e2e8f0"; font.pixelSize: 12; font.weight: Font.Medium }
-                                    Label { text: "Reconnect automatically using last cluster file"; color: "#64748b"; font.pixelSize: 10 }
+                                    Label { text: "Auto-Connect on Startup"; color: "#1b1c1e"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    Label { text: "Reconnect automatically using last cluster file"; color: "#9a9fa6"; font.pixelSize: 10 }
                                 }
                                 AppToggle {
                                     text: fdbClient.autoConnect ? "Enabled" : "Disabled"
                                     checked: fdbClient.autoConnect
-                                    accentColor: "#10b981"
                                     onToggled: fdbClient.autoConnect = checked
                                 }
                             }
@@ -2083,31 +2003,24 @@ ApplicationWindow {
         // ==========================================
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 30
-            color: "#131822"
-
-            Rectangle {
-                anchors.top: parent.top
-                width: parent.width
-                height: 1
-                color: "#222b3a"
-            }
+            Layout.preferredHeight: 24
+            color: "transparent"
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
+                anchors.leftMargin: 6
+                anchors.rightMargin: 6
                 spacing: 10
 
                 Rectangle {
                     width: 8
                     height: 8
-                    radius: 4
+                    radius: 8
                     color: {
                         if (fdbClient.statusKind === "error") return "#ef4444"
                         if (fdbClient.statusKind === "warning") return "#f59e0b"
                         if (fdbClient.statusKind === "success") return "#10b981"
-                        return fdbClient.connected ? "#3b82f6" : "#64748b"
+                        return fdbClient.connected ? "#161616" : "#9a9fa6"
                     }
                 }
 
@@ -2116,10 +2029,10 @@ ApplicationWindow {
                     text: window.activeClient.statusMessage
                     font.pixelSize: 11
                     color: {
-                        if (fdbClient.statusKind === "error") return "#fca5a5"
-                        if (fdbClient.statusKind === "warning") return "#fcd34d"
-                        if (fdbClient.statusKind === "success") return "#6ee7b7"
-                        return "#94a3b8"
+                        if (fdbClient.statusKind === "error") return "#d62f2f"
+                        if (fdbClient.statusKind === "warning") return "#b45309"
+                        if (fdbClient.statusKind === "success") return "#047857"
+                        return "#6b7076"
                     }
                     elide: Text.ElideRight
                 }
@@ -2127,14 +2040,14 @@ ApplicationWindow {
                 Label {
                     visible: fdbClient.busy
                     text: "Working..."
-                    color: "#60a5fa"
+                    color: "#0b0b0c"
                     font.pixelSize: 11
                     font.bold: true
                 }
 
                 Label {
                     text: "v" + appVersion + "  ·  Timeout: " + fdbClient.timeoutMs + "ms  ·  Retries: " + fdbClient.retryLimit + "  ·  FDB C API 740"
-                    color: "#64748b"
+                    color: "#9a9fa6"
                     font.pixelSize: 11
                     font.family: "monospace"
                 }
@@ -2155,18 +2068,18 @@ ApplicationWindow {
         anchors.centerIn: parent
         padding: 18
 
-        Overlay.modal: Rectangle { color: "#99070a0f" }
+        Overlay.modal: Rectangle { color: "#66101418" }
 
         background: Rectangle {
-            color: "#171d29"
-            radius: 10
+            color: "#ffffff"
+            radius: 8
             border.width: 1
-            border.color: "#2c364a"
+            border.color: "#e3e5e7"
         }
 
         header: Label {
             text: ioDialog.isImport ? "Import Keys from JSON" : "Export Current Page to JSON"
-            color: "#f1f5f9"
+            color: "#0b0b0c"
             font.pixelSize: 15
             font.bold: true
             padding: 16
@@ -2180,7 +2093,7 @@ ApplicationWindow {
                 text: ioDialog.isImport
                       ? "All key/value pairs in the JSON file will be written in a single atomic transaction:"
                       : "Lossless hexadecimal key/value JSON file destination:"
-                color: "#94a3b8"
+                color: "#6b7076"
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
@@ -2236,18 +2149,18 @@ ApplicationWindow {
         anchors.centerIn: parent
         padding: 18
 
-        Overlay.modal: Rectangle { color: "#99070a0f" }
+        Overlay.modal: Rectangle { color: "#66101418" }
 
         background: Rectangle {
-            color: "#171d29"
-            radius: 10
+            color: "#ffffff"
+            radius: 8
             border.width: 1
-            border.color: "#5c242e"
+            border.color: "#f5c6c6"
         }
 
         header: Label {
             text: "Delete Key?"
-            color: "#fca5a5"
+            color: "#d62f2f"
             font.pixelSize: 15
             font.bold: true
             padding: 16
@@ -2256,7 +2169,7 @@ ApplicationWindow {
 
         contentItem: Label {
             text: "Are you sure you want to permanently delete key:\n" + keyEditor.text
-            color: "#e2e8f0"
+            color: "#1b1c1e"
             font.pixelSize: 12
             font.family: "monospace"
             wrapMode: Text.WrapAnywhere
@@ -2298,18 +2211,18 @@ ApplicationWindow {
         anchors.centerIn: parent
         padding: 18
 
-        Overlay.modal: Rectangle { color: "#99070a0f" }
+        Overlay.modal: Rectangle { color: "#66101418" }
 
         background: Rectangle {
-            color: "#171d29"
-            radius: 10
+            color: "#ffffff"
+            radius: 8
             border.width: 1
-            border.color: "#5c242e"
+            border.color: "#f5c6c6"
         }
 
         header: Label {
             text: "Confirm Clear Range"
-            color: "#fca5a5"
+            color: "#d62f2f"
             font.pixelSize: 15
             font.bold: true
             padding: 16
@@ -2320,7 +2233,7 @@ ApplicationWindow {
             text: prefixField.text.length > 0
                   ? ("Permanently delete ALL keys starting with prefix:\n\"" + prefixField.text + "\" ?")
                   : "DANGER: Prefix is empty!\nThis will permanently delete ALL keys in the entire keyspace!"
-            color: "#e2e8f0"
+            color: "#1b1c1e"
             font.pixelSize: 12
             wrapMode: Text.WordWrap
         }

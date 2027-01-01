@@ -5,7 +5,7 @@ import QtQuick.Layouts
 AbstractButton {
     id: control
 
-    property color accentColor: "#3b82f6"
+    property color accentColor: "#3574f0"
     property string tooltipText: ""
 
     checkable: true
@@ -29,22 +29,22 @@ AbstractButton {
 
         Rectangle {
             Layout.alignment: Qt.AlignVCenter
-            width: 32
-            height: 18
-            radius: 9
-            color: control.checked ? control.accentColor : "#1e2636"
+            width: 28
+            height: 16
+            radius: 8
+            color: control.checked ? control.accentColor : "#ffffff"
             border.width: 1
-            border.color: control.checked ? Qt.lighter(control.accentColor, 1.15) : (control.hovered ? "#3b4963" : "#2c364a")
+            border.color: control.checked ? control.accentColor : (control.hovered ? "#a9adb8" : "#c9ccd6")
 
             Behavior on color { ColorAnimation { duration: 130 } }
 
             Rectangle {
-                width: 12
-                height: 12
-                radius: 6
+                width: 10
+                height: 10
+                radius: 5
                 anchors.verticalCenter: parent.verticalCenter
                 x: control.checked ? (parent.width - width - 3) : 3
-                color: control.checked ? "#ffffff" : "#94a3b8"
+                color: control.checked ? "#ffffff" : "#868a91"
 
                 Behavior on x { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
             }
@@ -54,9 +54,9 @@ AbstractButton {
             Layout.alignment: Qt.AlignVCenter
             visible: control.text.length > 0
             text: control.text
-            color: control.checked ? "#f1f5f9" : "#94a3b8"
+            color: "#27282c"
             font.pixelSize: 12
-            font.weight: control.checked ? Font.Medium : Font.Normal
+            font.weight: Font.Normal
             verticalAlignment: Text.AlignVCenter
         }
     }

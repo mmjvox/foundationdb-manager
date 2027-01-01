@@ -4,7 +4,7 @@ import QtQuick.Controls
 SpinBox {
     id: control
 
-    implicitHeight: 32
+    implicitHeight: 28
     implicitWidth: 120
     editable: true
 
@@ -13,9 +13,9 @@ SpinBox {
         text: control.textFromValue(control.value, control.locale)
         font.pixelSize: 12
         font.family: "monospace"
-        color: "#f1f5f9"
-        selectionColor: "#2563eb"
-        selectedTextColor: "#ffffff"
+        color: "#27282c"
+        selectionColor: "#a6c5ff"
+        selectedTextColor: "#000000"
         horizontalAlignment: Qt.AlignHCenter
         verticalAlignment: Qt.AlignVCenter
         readOnly: !control.editable
@@ -28,14 +28,14 @@ SpinBox {
         height: parent.height
         implicitWidth: 26
         radius: 5
-        color: control.up.pressed ? "#1d4ed8" : (control.up.hovered ? "#283347" : "transparent")
+        color: control.up.pressed ? "#d5dffb" : (control.up.hovered ? "#ebecf0" : "transparent")
 
         Label {
             anchors.centerIn: parent
             text: "+"
             font.pixelSize: 13
             font.bold: true
-            color: control.up.hovered ? "#f1f5f9" : "#94a3b8"
+            color: control.up.hovered ? "#0b0b0c" : "#6b7076"
         }
     }
 
@@ -44,22 +44,22 @@ SpinBox {
         height: parent.height
         implicitWidth: 26
         radius: 5
-        color: control.down.pressed ? "#1d4ed8" : (control.down.hovered ? "#283347" : "transparent")
+        color: control.down.pressed ? "#d5dffb" : (control.down.hovered ? "#ebecf0" : "transparent")
 
         Label {
             anchors.centerIn: parent
             text: "−"
             font.pixelSize: 13
             font.bold: true
-            color: control.down.hovered ? "#f1f5f9" : "#94a3b8"
+            color: control.down.hovered ? "#0b0b0c" : "#6b7076"
         }
     }
 
     background: Rectangle {
         implicitWidth: 110
         radius: 6
-        color: "#0f141d"
+        color: "#ffffff"
         border.width: 1
-        border.color: control.activeFocus ? "#3b82f6" : "#252e3f"
+        border.color: control.activeFocus ? "#3574f0" : "#c9ccd6"
     }
 }

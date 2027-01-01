@@ -4,7 +4,7 @@ import QtQuick.Controls
 ComboBox {
     id: control
 
-    implicitHeight: 32
+    implicitHeight: 28
     implicitWidth: 140
     hoverEnabled: true
 
@@ -15,7 +15,7 @@ ComboBox {
 
         contentItem: Label {
             text: modelData
-            color: highlighted ? "#ffffff" : "#e2e8f0"
+            color: highlighted ? "#ffffff" : "#1b1c1e"
             font.pixelSize: 12
             font.family: "monospace"
             verticalAlignment: Text.AlignVCenter
@@ -23,7 +23,7 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: highlighted ? "#2563eb" : "transparent"
+            color: highlighted ? "#3574f0" : "transparent"
             radius: 4
         }
     }
@@ -32,26 +32,26 @@ ComboBox {
         x: control.width - width - 10
         y: (control.availableHeight - height) / 2
         text: "▾"
-        color: "#94a3b8"
+        color: "#6b7076"
         font.pixelSize: 11
     }
 
     contentItem: Label {
-        leftPadding: 10
+        leftPadding: 8
         rightPadding: 26
         text: control.displayText
         font.pixelSize: 12
         font.family: "monospace"
-        color: "#f1f5f9"
+        color: "#27282c"
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
 
     background: Rectangle {
         radius: 6
-        color: control.hovered ? "#171f2e" : "#0f141d"
+        color: control.hovered ? "#f7f8fa" : "#ffffff"
         border.width: 1
-        border.color: control.visualFocus || control.popup.visible ? "#3b82f6" : (control.hovered ? "#3b4963" : "#252e3f")
+        border.color: control.visualFocus || control.popup.visible ? "#3574f0" : (control.hovered ? "#a9adb8" : "#c9ccd6")
     }
 
     popup: Popup {
@@ -69,10 +69,10 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: "#171d29"
-            border.color: "#2c364a"
+            color: "#ffffff"
+            border.color: "#dfe1e5"
             border.width: 1
-            radius: 6
+            radius: 8
         }
     }
 }

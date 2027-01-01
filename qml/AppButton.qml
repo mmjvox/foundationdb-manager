@@ -10,46 +10,46 @@ Button {
     property string tooltipText: ""
     property string badgeText: ""
 
-    implicitHeight: compact ? 26 : 32
-    implicitWidth: Math.max(compact ? 56 : 72, contentRow.implicitWidth + (compact ? 18 : 24))
+    implicitHeight: compact ? 24 : 28
+    implicitWidth: Math.max(compact ? 56 : 72, contentRow.implicitWidth + (compact ? 16 : 20))
     hoverEnabled: true
 
     readonly property color bgNormal: {
-        if (variant === "primary") return "#2563eb"
-        if (variant === "danger") return "#2b161b"
-        if (variant === "warning") return "#2d2210"
+        if (variant === "primary") return "#3574f0"
+        if (variant === "danger") return "#ffffff"
+        if (variant === "warning") return "#ffffff"
         if (variant === "ghost") return "transparent"
-        return "#1e2636"
+        return "#ffffff"
     }
 
     readonly property color bgHover: {
-        if (variant === "primary") return "#3b82f6"
-        if (variant === "danger") return "#dc2626"
-        if (variant === "warning") return "#d97706"
-        if (variant === "ghost") return "#1e2636"
-        return "#283347"
+        if (variant === "primary") return "#366fe3"
+        if (variant === "danger") return "#fdeeee"
+        if (variant === "warning") return "#fff5e3"
+        if (variant === "ghost") return "#ebecf0"
+        return "#f7f8fa"
     }
 
     readonly property color bgPressed: {
-        if (variant === "primary") return "#1d4ed8"
-        if (variant === "danger") return "#b91c1c"
-        if (variant === "warning") return "#b45309"
-        return "#171e2b"
+        if (variant === "primary") return "#2f63c9"
+        if (variant === "danger") return "#fadada"
+        if (variant === "warning") return "#fbe9c6"
+        return "#ebecf0"
     }
 
     readonly property color borderCol: {
-        if (variant === "primary") return "#3b82f6"
-        if (variant === "danger") return control.hovered ? "#ef4444" : "#5c242e"
-        if (variant === "warning") return control.hovered ? "#f59e0b" : "#5c4318"
-        if (variant === "ghost") return control.hovered ? "#2c374d" : "transparent"
-        return control.hovered ? "#3b4963" : "#2c364a"
+        if (variant === "primary") return "#3574f0"
+        if (variant === "danger") return "#e55765"
+        if (variant === "warning") return "#e0a030"
+        if (variant === "ghost") return "transparent"
+        return "#c9ccd6"
     }
 
     readonly property color fgCol: {
         if (variant === "primary") return "#ffffff"
-        if (variant === "danger") return control.hovered ? "#ffffff" : "#fca5a5"
-        if (variant === "warning") return control.hovered ? "#ffffff" : "#fcd34d"
-        return "#e2e8f0"
+        if (variant === "danger") return "#c7222d"
+        if (variant === "warning") return "#9e6a03"
+        return "#27282c"
     }
 
     opacity: enabled ? 1.0 : 0.42
@@ -73,8 +73,8 @@ Button {
         Label {
             text: control.text
             color: control.fgCol
-            font.pixelSize: control.compact ? 11 : 12
-            font.weight: control.variant === "primary" ? Font.DemiBold : Font.Medium
+            font.pixelSize: 12
+            font.weight: Font.Normal
             verticalAlignment: Text.AlignVCenter
         }
 
@@ -83,7 +83,7 @@ Button {
             implicitHeight: 16
             implicitWidth: Math.max(16, badgeLbl.implicitWidth + 8)
             radius: 8
-            color: control.variant === "primary" ? "#1e40af" : "#3b82f6"
+            color: control.variant === "primary" ? "#2f63c9" : "#3574f0"
 
             Label {
                 id: badgeLbl
