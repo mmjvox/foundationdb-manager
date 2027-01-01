@@ -41,6 +41,8 @@ if(FDB_MANAGER_USE_ROCKSDB)
     endif()
 endif()
 
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(fdb-manager
     URI FdbManager
     VERSION 1.0
@@ -53,6 +55,10 @@ qt_add_qml_module(fdb-manager
         qml/AppComboBox.qml
         qml/StatusBadge.qml
         qml/MetricCard.qml
+        qml/CardShadow.qml
+        qml/Background.qml
+        qml/Theme.qml
+        qml/Icon.qml
 )
 
 target_include_directories(fdb-manager PRIVATE

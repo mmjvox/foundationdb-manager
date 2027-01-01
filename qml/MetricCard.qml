@@ -8,13 +8,15 @@ Rectangle {
     property string title: ""
     property string value: "-"
     property string subtitle: ""
-    property color accentColor: "#161616"
+    property color accentColor: Theme.text
 
     implicitHeight: 92
     radius: 8
-    color: "#ffffff"
+    color: Theme.surface
     border.width: 1
-    border.color: "#eceeef"
+    border.color: Theme.border
+
+    CardShadow {}
 
     Rectangle {
         width: 3
@@ -37,7 +39,7 @@ Rectangle {
 
         Label {
             text: card.title
-            color: "#6b7076"
+            color: Theme.textDim
             font.pixelSize: 11
             font.weight: Font.Medium
             Layout.fillWidth: true
@@ -46,7 +48,7 @@ Rectangle {
 
         Label {
             text: card.value
-            color: "#0b0b0c"
+            color: Theme.text
             font.pixelSize: 17
             font.weight: Font.Bold
             Layout.fillWidth: true
@@ -56,7 +58,7 @@ Rectangle {
         Label {
             visible: card.subtitle.length > 0
             text: card.subtitle
-            color: "#9a9fa6"
+            color: Theme.textFaint
             font.pixelSize: 11
             Layout.fillWidth: true
             elide: Text.ElideRight

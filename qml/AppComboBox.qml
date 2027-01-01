@@ -15,7 +15,7 @@ ComboBox {
 
         contentItem: Label {
             text: modelData
-            color: highlighted ? "#ffffff" : "#1b1c1e"
+            color: highlighted ? "#ffffff" : Theme.text
             font.pixelSize: 12
             font.family: "monospace"
             verticalAlignment: Text.AlignVCenter
@@ -23,7 +23,7 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: highlighted ? "#3574f0" : "transparent"
+            color: highlighted ? Theme.accent : "transparent"
             radius: 4
         }
     }
@@ -32,7 +32,7 @@ ComboBox {
         x: control.width - width - 10
         y: (control.availableHeight - height) / 2
         text: "▾"
-        color: "#6b7076"
+        color: Theme.textDim
         font.pixelSize: 11
     }
 
@@ -42,16 +42,16 @@ ComboBox {
         text: control.displayText
         font.pixelSize: 12
         font.family: "monospace"
-        color: "#27282c"
+        color: Theme.text
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
 
     background: Rectangle {
         radius: 6
-        color: control.hovered ? "#f7f8fa" : "#ffffff"
+        color: control.hovered ? Theme.surfaceAlt : Theme.surface
         border.width: 1
-        border.color: control.visualFocus || control.popup.visible ? "#3574f0" : (control.hovered ? "#a9adb8" : "#c9ccd6")
+        border.color: control.visualFocus || control.popup.visible ? Theme.accent : (control.hovered ? Theme.borderHover : Theme.borderStrong)
     }
 
     popup: Popup {
@@ -69,8 +69,8 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: "#ffffff"
-            border.color: "#dfe1e5"
+            color: Theme.surface
+            border.color: Theme.border
             border.width: 1
             radius: 8
         }

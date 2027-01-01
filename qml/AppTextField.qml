@@ -8,10 +8,10 @@ TextField {
     property bool clearable: false
 
     implicitHeight: 28
-    color: "#27282c"
-    placeholderTextColor: "#868a91"
-    selectionColor: "#a6c5ff"
-    selectedTextColor: "#000000"
+    color: Theme.text
+    placeholderTextColor: Theme.textFaint
+    selectionColor: Theme.selection
+    selectedTextColor: Theme.text
     font.pixelSize: 12
     font.family: monospace ? "monospace" : ""
     leftPadding: 8
@@ -20,9 +20,9 @@ TextField {
 
     background: Rectangle {
         radius: 6
-        color: control.enabled ? "#ffffff" : "#f7f8fa"
+        color: control.enabled ? Theme.surface : Theme.surfaceAlt
         border.width: control.activeFocus ? 2 : 1
-        border.color: control.activeFocus ? "#3574f0" : (control.hovered ? "#a9adb8" : "#c9ccd6")
+        border.color: control.activeFocus ? Theme.accent : (control.hovered ? Theme.borderHover : Theme.borderStrong)
 
         Behavior on border.color { ColorAnimation { duration: 120 } }
     }
@@ -35,12 +35,12 @@ TextField {
         anchors.right: parent.right
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        color: clearMouse.containsMouse ? "#eceeef" : "transparent"
+        color: clearMouse.containsMouse ? Theme.border : "transparent"
 
         Label {
             anchors.centerIn: parent
             text: "✕"
-            color: clearMouse.containsMouse ? "#1b1c1e" : "#9a9fa6"
+            color: clearMouse.containsMouse ? Theme.text : Theme.textFaint
             font.pixelSize: 10
         }
 

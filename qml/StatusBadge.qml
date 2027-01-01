@@ -12,22 +12,22 @@ Rectangle {
     radius: 4
 
     color: {
-        if (tone === "blue") return "#e9efff"
-        if (tone === "green") return "#e4f7ee"
-        if (tone === "amber") return "#fff5e3"
-        if (tone === "red") return "#fdeeee"
-        if (tone === "purple") return "#f2eaff"
-        return "#eff0f1"
+        if (tone === "blue") return Theme.blueBg
+        if (tone === "green") return Theme.greenBg
+        if (tone === "amber") return Theme.warnBg
+        if (tone === "red") return Theme.dangerBg
+        if (tone === "purple") return Theme.purpleBg
+        return Theme.border
     }
 
     border.width: 1
     border.color: {
-        if (tone === "blue") return "#3a3a3c"
-        if (tone === "green") return "#a9e2c9"
+        if (tone === "blue") return Theme.accent
+        if (tone === "green") return Theme.greenBorder
         if (tone === "amber") return "#d97706"
         if (tone === "red") return "#dc2626"
-        if (tone === "purple") return "#d9c3fb"
-        return "#e3e5e7"
+        if (tone === "purple") return Theme.purpleBorder
+        return Theme.border
     }
 
     Label {
@@ -37,12 +37,12 @@ Rectangle {
         font.pixelSize: 10
         font.weight: Font.Medium
         color: {
-            if (tone === "blue") return "#1d4ed8"
-            if (tone === "green") return "#047857"
-            if (tone === "amber") return "#b45309"
-            if (tone === "red") return "#d62f2f"
-            if (tone === "purple") return "#6d28d9"
-            return "#6b7076"
+            if (tone === "blue") return Theme.blueText
+            if (tone === "green") return Theme.greenText
+            if (tone === "amber") return Theme.warnText
+            if (tone === "red") return Theme.dangerText
+            if (tone === "purple") return Theme.purpleText
+            return Theme.textDim
         }
     }
 }
