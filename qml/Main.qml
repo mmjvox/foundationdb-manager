@@ -131,10 +131,11 @@ ApplicationWindow {
                     spacing: 10
 
                     Image {
-                        source: "icons/logo.svg"
-                        sourceSize: Qt.size(88, 88)
-                        Layout.preferredWidth: 40
-                        Layout.preferredHeight: 40
+                        source: "icons/foundationdb.svg"
+                        sourceSize: Qt.size(176, 85)
+                        fillMode: Image.PreserveAspectFit
+                        Layout.preferredWidth: 44
+                        Layout.preferredHeight: 22
                         smooth: true
                     }
 
@@ -781,6 +782,16 @@ ApplicationWindow {
                                         width: Math.min(parent.width - 40, 320)
                                         spacing: 10
                                         visible: window.activeClient.model.count === 0
+
+                                        Image {
+                                            Layout.alignment: Qt.AlignHCenter
+                                            source: "icons/foundationdb.svg"
+                                            sourceSize: Qt.size(192, 93)
+                                            fillMode: Image.PreserveAspectFit
+                                            Layout.preferredWidth: 96
+                                            Layout.preferredHeight: 46
+                                            opacity: 0.9
+                                        }
 
                                         Label {
                                             Layout.fillWidth: true

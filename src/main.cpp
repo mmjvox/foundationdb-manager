@@ -17,7 +17,7 @@ int main(int argc, char* argv[]) {
     app.setOrganizationName(QStringLiteral("fdbmanager"));
     app.setApplicationName(QStringLiteral("FDB Manager"));
     app.setApplicationVersion(QStringLiteral(APP_VERSION));
-    app.setWindowIcon(QIcon(QStringLiteral(":/qt/qml/FdbManager/qml/icons/logo.svg")));
+    app.setWindowIcon(QIcon(QStringLiteral(":/qt/qml/FdbManager/qml/icons/foundationdb.svg")));
 
     FdbClient client;
 #ifdef FDB_MANAGER_HAS_ROCKSDB
