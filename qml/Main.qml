@@ -128,7 +128,15 @@ ApplicationWindow {
 
                 // App Brand
                 RowLayout {
-                    spacing: 9
+                    spacing: 10
+
+                    Image {
+                        source: "icons/logo.svg"
+                        sourceSize: Qt.size(88, 88)
+                        Layout.preferredWidth: 40
+                        Layout.preferredHeight: 40
+                        smooth: true
+                    }
 
                     ColumnLayout {
                         spacing: 0

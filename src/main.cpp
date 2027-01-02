@@ -3,6 +3,7 @@
 #include <QQmlContext>
 #include <QCoreApplication>
 #include <QQuickStyle>
+#include <QIcon>
 
 #include "FdbClient.h"
 #ifdef FDB_MANAGER_HAS_ROCKSDB
@@ -16,6 +17,7 @@ int main(int argc, char* argv[]) {
     app.setOrganizationName(QStringLiteral("fdbmanager"));
     app.setApplicationName(QStringLiteral("FDB Manager"));
     app.setApplicationVersion(QStringLiteral(APP_VERSION));
+    app.setWindowIcon(QIcon(QStringLiteral(":/qt/qml/FdbManager/qml/icons/logo.svg")));
 
     FdbClient client;
 #ifdef FDB_MANAGER_HAS_ROCKSDB

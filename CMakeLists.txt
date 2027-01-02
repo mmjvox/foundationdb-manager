@@ -49,6 +49,7 @@ qt_add_qml_module(fdb-manager
     RESOURCES
         qml/icons/moon.svg
         qml/icons/sun.svg
+        qml/icons/logo.svg
     QML_FILES
         qml/Main.qml
         qml/AppButton.qml
